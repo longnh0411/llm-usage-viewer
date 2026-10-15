@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+html {
+  color-scheme: light dark;
+}
+
+::selection {
+  background: rgb(16 185 129 / 0.3);
+}

@@ -1,0 +1,30 @@
+{
+  "name": "llm-usage-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Web viewer cho lịch sử phiên ZCode: token input/output/cache theo session, turn, tool, agent",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev -p 3110",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3111}",
+    "db:snapshot": "node -e \"import('./lib/node-snapshot-test.mjs')\" 2>/dev/null || node --experimental-strip-types scripts/snapshot.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.14",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "tailwindcss": "^4.1.16",
+    "typescript": "^5.9.3"
+  }
+}
