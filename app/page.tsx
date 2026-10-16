@@ -156,9 +156,11 @@ export default function DashboardPage() {
       .then((r) => r.json())
       .then((d: SourcesResp) => {
         setSources(d.sources);
-        const selfSnap = d.sources.find((s) => s.isSelf && s.kind === 'snapshot');
+        // mặc định = DB sống (mới nhất) nếu máy có ZCode;
+        // snapshot chỉ dùng khi máy không cài ZCode (kịch bản máy công xem phiên nhà)
         const live = d.sources.find((s) => s.kind === 'live');
-        setSource((selfSnap ?? live ?? d.sources[0])?.id ?? '');
+        const selfSnap = d.sources.find((s) => s.isSelf && s.kind === 'snapshot');
+        setSource((live ?? selfSnap ?? d.sources[0])?.id ?? '');
       })
       .catch(() => setError('Không tải được danh sách nguồn dữ liệu'));
   }, []);

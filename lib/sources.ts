@@ -50,14 +50,28 @@ export function listSources(): SourceInfo[] {
     // Máy này không có DB zcode (chưa cài / đường dẫn khác) — chỉ còn snapshot trong bridge
   }
 
-  let bridge: string;
+  // quét nhiều folder snapshot: bridge (Syncthing) + folder trong repo (snapshot "cloud"
+  // commit kèm git — clone máy khác là có data, không cần Syncthing chạy đồng thời)
+  const scanDirs = new Set<string>();
   try {
-    bridge = bridgeDir();
-    for (const f of fs.readdirSync(bridge)) {
+    scanDirs.add(bridgeDir());
+  } catch {
+    // bridge chưa tồn tại
+  }
+  scanDirs.add(path.join(process.cwd(), 'bridge-snapshots'));
+
+  for (const dir of scanDirs) {
+    let files: string[] = [];
+    try {
+      files = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const f of files) {
       if (!f.endsWith('.snapshot.sqlite')) continue;
       const label = f.replace(/\.snapshot\.sqlite$/, '');
       try {
-        const file = path.join(bridge, f);
+        const file = path.join(dir, f);
         const st = fs.statSync(file);
         out.push({
           id: snapshotSourceId(label),
@@ -72,15 +86,20 @@ export function listSources(): SourceInfo[] {
         // file biến mất giữa lúc quét — bỏ qua
       }
     }
-  } catch {
-    // bridge chưa tồn tại
+  }
+
+  // trùng nhãn (file bridge + file repo cùng label) — giữ bản MỚI hơn
+  const deduped = new Map<string, SourceInfo>();
+  for (const s of out) {
+    const cur = deduped.get(s.id);
+    if (!cur || s.mtimeMs > cur.mtimeMs) deduped.set(s.id, s);
   }
 
   // nguồn Claude Code (~/.claude/projects jsonl) — nếu máy có cài
   const claude = claudeSourceInfo();
   if (claude) out.push(claude);
 
-  return out;
+  return claude ? [...deduped.values(), claude] : [...deduped.values()];
 }
 
 export function findSource(id: string): SourceInfo | undefined {

@@ -30,6 +30,26 @@ npm run dev        # http://localhost:3110
 
 Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: `ZCODE_DB_DIR=/đường/dẫn npm run dev`.
 
+## Chạy KHÔNG Docker (máy không có Docker)
+
+App chỉ cần **Node 22+** — clone + chạy thẳng, không cần Docker Desktop:
+
+```bash
+git clone https://github.com/longnh0411/llm-usage-viewer.git
+cd llm-usage-viewer
+npm install
+npm run dev          # http://localhost:3110 (chế độ dev)
+# hoặc bản production nhẹ hơn:
+npm run build && npm start
+```
+
+- Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
+  - Linux/macOS: `BRIDGE_DIR=$HOME/zcode-usage-sync`, `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
+  - Windows: `BRIDGE_DIR=C:\Users\<tên>\zcode-usage-sync`, `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
+- `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
+- **Tự khởi động khi bật máy** (thay cho Docker Desktop): Windows — tạo `.bat` chạy `npm run start` đặt vào thư mục Startup (`shell:startup`); Linux — systemd user service hoặc thêm vào autostart; macOS — Login Items.
+- Snapshot/Syncthing **không phụ thuộc Docker**: chỉ cần share folder bridge (`zcode-usage-sync`) như thường.
+
 ## Đóng gói Docker + tự khởi động cùng Docker Desktop
 
 ```bash
@@ -52,6 +72,14 @@ volumes:
 ## Đồng bộ 2 máy (nhà + công) qua Syncthing
 
 Folder bridge là nơi app xuất **snapshot sqlite 1 file rút gọn** (`<MACHINE_LABEL>.snapshot.sqlite`, chỉ 4 bảng thống kê, journal DELETE — không cần cặp `-wal/-shm`) → an toàn để sync mọi thời điểm, và nhỏ nên chụp mọi 10 phút chi phí gần bằng 0.
+
+### Kênh "cloud snapshot" qua git (máy kia offline)
+
+Syncthing cần cả 2 máy online cùng lúc — nếu không, đưa snapshot vào repo (private) là kênh chuyển dữ liệu qua cloud:
+
+- App **tự quét thêm folder `bridge-snapshots/` trong repo** (bên cạnh bridge) — clone/pull máy khác là có nguồn, badge nhãn đúng, không cần cấu hình gì.
+- Cập nhật snapshot trong repo (chạy ở máy có DB, khi muốn chia sẻ): copy `~/zcode-usage-sync/<label>.snapshot.sqlite` vào `bridge-snapshots/` rồi commit — file ~10MB; **đừng tự động commit mỗi 10'** (repo phình nhanh), chỉ commit khi cần chuyển data.
+- Trùng nhãn (file bridge + file repo) tự dedupe — giữ bản mtime mới hơn.
 
 1. Máy home: `.env` đặt `MACHINE_LABEL=home`; máy công: `MACHINE_LABEL=work`.
 2. Cài [Syncthing](https://docs.syncthing.net/) trên 2 máy, **share folder `~/zcode-usage-sync`** 2 chiều (muốn tự chạy nền Linux: `syncthing` + process autostart).
