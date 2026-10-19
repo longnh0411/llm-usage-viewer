@@ -5,7 +5,7 @@ Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc c�
 - **Theo phiên (session)**: input (chia *đọc mới* và *cache đọc*), output, reasoning, số request, số tool call, số agent — dashboard dạng **card**, mỗi card cha gộp các task/subagent inline trong phiên.
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong trang chi tiết phiên.
-- **Nhiều nguồn dữ liệu**: DB sống của máy + snapshot các máy khác trong folder bridge.
+- **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **24 giờ (theo giờ) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
 
 > **Snapshot rút gọn**: chỉ chụp 4 bảng thống kê (`session`, `model_usage`, `turn_usage`, `tool_usage`) — bỏ `message`/`part` (nội dung chat, ~107MB) nên snapshot giảm từ ~181MB xuống vài MB, Syncthing đồng bộ gần tức thì. Không có chức năng đọc lại nội dung chat — muốn xem chi tiết một phiên thì mở trong app ZCode.
 

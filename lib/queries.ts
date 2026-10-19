@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import type { DailyRow } from './types-daily';
 import type {
   AgentRow,
   ModelRow,
@@ -194,6 +195,139 @@ export function listSessions(db: Database.Database, opts: ListSessionsOpts = {})
   }).length;
 
   return { sessions: mains, hiddenEmpty: hiddenMains + hiddenChildren };
+}
+
+/* ---------- token theo ngày ---------- */
+
+export type TimelineWindow = '24h' | '7d' | '30d' | '90d' | 'all';
+
+export interface TimelineOpts {
+  mode: 'hour' | 'day';
+  count: number;
+  /** IANA timezone (mặc định Việt Nam) */
+  tz?: string;
+}
+
+const dateKeyFmt = new Map<string, Intl.DateTimeFormat>();
+
+function dateKey(ts: number | null, tz: string): string | null {
+  if (!ts) return null;
+  let fmt = dateKeyFmt.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dateKeyFmt.set(tz, fmt);
+  }
+  return fmt.format(new Date(ts));
+}
+
+function hourKey(ts: number, tz: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false })
+    .format(new Date(ts))
+    .padStart(2, '0');
+}
+
+function isoOf(d: Date, tz: string): string {
+  const key = dateKey(d.getTime(), tz);
+  return key ?? d.toISOString().slice(0, 10);
+}
+
+function tzOffsetMs(tz: string, utcMiddayToday: number): number {
+  // lệch múi giờ (ms) — format giờ-wall rồi chênh so với UTC
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).formatToParts(new Date(utcMiddayToday));
+    const get = (t: string): number => Number(parts.find((p) => p.type === t)?.value ?? 0);
+    const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    return asUtc - utcMiddayToday;
+  } catch {
+    return 7 * 3_600_000;
+  }
+}
+
+/** Gộp model_usage thành timeline: mode 'hour' (cột theo giờ) hoặc 'day' (n ngày quá khứ; count<0 = toàn bộ). */
+export function usageTimeline(db: Database.Database, opts: TimelineOpts): DailyRow[] {
+  const tz = opts.tz && opts.tz.trim() ? opts.tz.trim() : 'Asia/Ho_Chi_Minh';
+  const now = Date.now();
+
+  const newBucket = (k: string): DailyRow => ({ date: k, freshIn: 0, cacheRead: 0, output: 0, reasoning: 0, reqCount: 0, agentFreshIn: 0, toolCalls: 0 });
+  let fromTs: number;
+  let keys: string[];
+
+  if (opts.mode === 'hour') {
+    const nowHour = Math.floor(now / 3_600_000) * 3_600_000;
+    const count = Math.min(240, Math.max(1, opts.count));
+    fromTs = nowHour - (count - 1) * 3_600_000;
+    keys = Array.from({ length: count }, (_, i) => {
+      const t = fromTs + i * 3_600_000;
+      return `${dateKey(t, tz)} ${hourKey(t, tz)}:00`;
+    });
+  } else {
+    const todayKey = dateKey(now, tz) ?? new Date().toISOString().slice(0, 10);
+    // nửa đêm local (VN = UTC+7 → midnight local = midnight-UTC TRỪ offset)
+    const midnightLocal = Date.parse(`${todayKey}T00:00:00Z`) - tzOffsetMs(tz, Date.parse(`${todayKey}T00:00:00Z`));
+    let count: number;
+    if (opts.count < 0) {
+      // 'all': tính từ ngày request đầu tiên trong nguồn (capped 400 ngày cho chart khả thi)
+      const minTs = (db.prepare('SELECT MIN(started_at) m FROM model_usage WHERE started_at IS NOT NULL').get() as { m: number | null }).m ?? now;
+      const minKey = dateKey(minTs, tz) ?? todayKey;
+      const diffDays = Math.round((midnightLocal - (Date.parse(`${minKey}T00:00:00Z`) - tzOffsetMs(tz, Date.parse(`${minKey}T00:00:00Z`)))) / 86_400_000);
+      count = Math.min(400, Math.max(1, diffDays + 1));
+    } else {
+      count = Math.min(400, Math.max(1, opts.count));
+    }
+    fromTs = midnightLocal - (count - 1) * 86_400_000;
+    // đi LÙI từ hôm nay: keys[0] ngày cũ nhất … keys[last] hôm nay
+    keys = Array.from({ length: count }, (_, i) => isoOf(new Date(midnightLocal - (count - 1 - i) * 86_400_000), tz));
+  }
+
+  type RawDay = {
+    startedAt: number;
+    input: number;
+    output: number;
+    reasoning: number;
+    cacheRead: number;
+    cacheWrite: number;
+    toolCalls: number;
+    taskType: string;
+  };
+  const rows = db
+    .prepare(
+      `SELECT started_at AS startedAt, input_tokens AS input, output_tokens AS output,
+              reasoning_tokens AS reasoning, cache_read_input_tokens AS cacheRead,
+              cache_creation_input_tokens AS cacheWrite, task_type AS taskType,
+              tool_call_count AS toolCalls
+       FROM model_usage
+       WHERE started_at >= ? AND started_at IS NOT NULL
+       ORDER BY started_at`,
+    )
+    .all(fromTs) as RawDay[];
+
+  const buckets = new Map<string, DailyRow>();
+  for (const k of keys) buckets.set(k, newBucket(k));
+
+  for (const r of rows) {
+    const key =
+      opts.mode === 'hour'
+        ? `${dateKey(r.startedAt, tz)} ${hourKey(r.startedAt, tz)}:00`
+        : (dateKey(r.startedAt, tz) ?? '');
+    const b = buckets.get(key);
+    if (!b) continue;
+    const cacheRead = n(r.cacheRead);
+    const fresh = Math.max(0, n(r.input) - cacheRead);
+    if (r.taskType === 'subagent_child') {
+      b.agentFreshIn += fresh;
+    } else {
+      b.freshIn += fresh;
+    }
+    b.cacheRead += cacheRead;
+    b.output += n(r.output);
+    b.reasoning += n(r.reasoning);
+    b.reqCount += 1;
+    b.toolCalls += n(r.toolCalls);
+  }
+  return [...buckets.values()];
 }
 
 /* ---------- chi tiết 1 session ---------- */

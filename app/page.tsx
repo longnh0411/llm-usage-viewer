@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { SessionRow, SourceInfoDto } from '@/lib/types';
 import { fmtDateTime, fmtExact, fmtInt, fmtRelative, fmtSourceBytes, fmtTokens } from '@/lib/format';
+import { DailyChart } from '@/components/DailyChart';
+import type { DailyTotals } from '@/components/DailyChart';
+import { SkeletonBlock } from '@/components/SkeletonBlock';
 
 interface SourcesResp {
   sources: SourceInfoDto[];
@@ -36,11 +39,6 @@ function StatChip({
       <span className={`font-mono font-semibold tabular-nums ${tone}`}>{value}</span>
     </span>
   );
-}
-
-function SkeletonBlock({ className = '' }: { className?: string }) {
-  // motion-safe: giữ khung xám nếu user bật giảm chuyển động (IAB reduced-motion)
-  return <span className={`inline-block motion-safe:animate-pulse rounded-md bg-zinc-200/80 dark:bg-zinc-800/80 ${className}`} />;
 }
 
 /** Skeleton giả card phiên: 2 hàng khớp layout thật. */
@@ -148,6 +146,7 @@ export default function DashboardPage() {
   const [debouncedQ, setDebouncedQ] = useState('');
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [hiddenEmpty, setHiddenEmpty] = useState(0);
+  const [chartTotals, setChartTotals] = useState<DailyTotals>({ fresh: 0, cache: 0, out: 0, reas: 0, req: 0, agent: 0, calls: 0 });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -187,21 +186,7 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, [source, debouncedQ]);
 
-  const totals = useMemo(
-    () =>
-      sessions.reduce(
-        (a, s) => ({
-          freshIn: a.freshIn + Math.max(0, s.inputTokens - s.cacheRead),
-          cacheRead: a.cacheRead + s.cacheRead,
-          out: a.out + s.outputTokens,
-          reasoning: a.reasoning + s.reasoningTokens,
-          req: a.req + s.reqCount,
-          calls: a.calls + s.toolCalls,
-        }),
-        { freshIn: 0, cacheRead: 0, out: 0, reasoning: 0, req: 0, calls: 0 },
-      ),
-    [sessions],
-  );
+  // 6 thẻ tổng = totals theo cửa sổ chart (24h/1 tuần/…/Tất cả)
 
   const selected = sources.find((s) => s.id === source);
 
@@ -232,6 +217,8 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {source ? <DailyChart source={source} onTotals={setChartTotals} /> : null}
+
       {sources.length === 0 ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm dark:border-amber-700/50 dark:bg-amber-500/10">
           <p className="font-medium">Chưa tìm thấy DB nào.</p>
@@ -242,6 +229,61 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {error ? (
+            <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-700/50 dark:bg-red-500/10 dark:text-red-300">
+              {error}
+            </div>
+          ) : null}
+
+          {loading && sessions.length === 0 ? (
+            <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+                  <SkeletonBlock className="h-3 w-20" />
+                  <div className="mt-2">
+                    <SkeletonBlock className="h-5 w-16" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+          <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Input</div>
+              <div className="mt-2 mt-2 font-mono text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
+                {fmtTokens(chartTotals.fresh)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Input Cache</div>
+              <div className="mt-2 mt-2 font-mono text-2xl font-semibold text-amber-600 dark:text-amber-400">
+                {fmtTokens(chartTotals.cache)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Output</div>
+              <div className="mt-2 mt-2 font-mono text-2xl font-semibold text-sky-600 dark:text-sky-400">
+                {fmtTokens(chartTotals.out)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Thinking</div>
+              <div className="mt-2 mt-2 font-mono text-2xl font-semibold text-violet-600 dark:text-violet-400">
+                {fmtTokens(chartTotals.reas)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Requests</div>
+              <div className="mt-2 font-mono text-2xl font-semibold">{fmtInt(chartTotals.req)}</div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-sm font-medium text-zinc-500">Tool calls</div>
+              <div className="mt-2 font-mono text-2xl font-semibold">{fmtInt(chartTotals.calls)}</div>
+            </div>
+          </div>
+          )}
+
+          <h2 className="mt-6 mb-3 text-sm font-semibold">🗂 Danh sách session làm việc gần đây</h2>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <input
               value={q}
@@ -255,60 +297,6 @@ export default function DashboardPage() {
               {selected ? ` · nguồn: ${selected.label}${selected.kind === 'live' ? ' (live)' : selected.kind === 'claude' ? ' (jsonl)' : ' (snapshot)'}` : ''}
             </span>
           </div>
-
-          {error ? (
-            <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-700/50 dark:bg-red-500/10 dark:text-red-300">
-              {error}
-            </div>
-          ) : null}
-
-          {loading && sessions.length === 0 ? (
-            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {Array.from({ length: 6 }, (_, i) => (
-                <div key={i} className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-                  <SkeletonBlock className="h-3 w-20" />
-                  <div className="mt-2">
-                    <SkeletonBlock className="h-5 w-16" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">In mới</div>
-              <div className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                {fmtTokens(totals.freshIn)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">Cache đọc</div>
-              <div className="font-mono text-lg font-semibold text-amber-600 dark:text-amber-400">
-                {fmtTokens(totals.cacheRead)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">Output</div>
-              <div className="font-mono text-lg font-semibold text-sky-600 dark:text-sky-400">
-                {fmtTokens(totals.out)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">Reasoning</div>
-              <div className="font-mono text-lg font-semibold text-violet-600 dark:text-violet-400">
-                {fmtTokens(totals.reasoning)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">Requests</div>
-              <div className="font-mono text-lg font-semibold">{fmtInt(totals.req)}</div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="text-xs font-medium uppercase text-zinc-500">Tool calls</div>
-              <div className="font-mono text-lg font-semibold">{fmtInt(totals.calls)}</div>
-            </div>
-          </div>
-          )}
 
           <div className="grid grid-cols-1 gap-3">
             {loading && sessions.length === 0
@@ -328,7 +316,7 @@ export default function DashboardPage() {
           </div>
 
           <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-            “In mới” = input − cache đọc (phần context thực sự được xử lý mỗi request, cache rẻ hơn rất nhiều).
+            “Input” = tổng input − cache đọc (phần context thực sự được xử lý mỗi request, cache rẻ hơn rất nhiều).
             Token của các task/subagent gộp nằm trong card cha (phần “task trong phiên”).
           </p>
         </>
