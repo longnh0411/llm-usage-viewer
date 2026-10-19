@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { PwaRegister } from '@/components/PwaRegister';
+
+const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
 
 export const metadata: Metadata = {
   title: 'LLM Usage Viewer',
@@ -17,15 +21,23 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#18181b',
+  themeColor: '#07090e',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi">
-      <body className="min-h-dvh bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100">
+    <html lang="vi" className={`dark ${geistSans.variable} ${geistMono.variable}`}>
+      <head>
+      {/* theme init: đặt class dark trước paint để không nháy sáng */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){try{var t=localStorage.getItem('zuv-theme');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}})()`,
+        }}
+      />
+      </head>
+      <body className="bg-obsidian-950 text-obsidian-text font-sans antialiased min-h-screen selection:bg-accent-violet selection:text-white">
         {children}
         <PwaRegister />
       </body>
