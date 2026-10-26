@@ -285,8 +285,8 @@ export default function DashboardPage() {
             <p className="font-medium">Chưa tìm thấy DB nào.</p>
             <ul className="mt-2 list-disc space-y-1 text-obsidian-muted">
               <li>
-                Mount folder chứa <code>db.sqlite</code> vào <code>/data/zcode-db</code> (hoặc đặt{' '}
-                <code>ZCODE_DB_DIR</code> trong <code>.env</code>).
+                Đặt <code>ZCODE_DB_DIR</code> trong <code>.env</code> trỏ tới folder chứa{' '}
+                <code>db.sqlite</code> (mặc định <code>~/.zcode/cli/db</code>).
               </li>
               <li>Hoặc copy <code>*.snapshot.sqlite</code> vào folder bridge.</li>
             </ul>

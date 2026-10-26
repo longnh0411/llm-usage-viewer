@@ -33,14 +33,50 @@ npm run dev          # http://127.0.0.1:3110 (chế độ dev)
 npm run build && npm start   # http://127.0.0.1:3111
 ```
 
+Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR` trong `.env`.
+
 - Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN (`-H 127.0.0.1` trong script `dev`/`start`).
 - Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
   - Linux/macOS: `BRIDGE_DIR=$HOME/zcode-usage-sync`, `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
   - Windows: `BRIDGE_DIR=C:\Users\<tên>\zcode-usage-sync`, `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
 - `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
-- **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang. Linux — systemd user service; macOS — Login Items.
+- **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang.
 - Snapshot/Syncthing chạy bình thường: chỉ cần share folder bridge (`zcode-usage-sync`).
-- Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR`.
+
+## Tự khởi động khi bật máy (Ubuntu/Linux)
+
+Repo có `start.sh` — tự `npm run build` nếu chưa có `.next/BUILD_ID`, rồi `npm start` ở port 3111. systemd **user service** `~/.config/systemd/user/llm-usage-viewer.service` gọi script này:
+
+```bash
+systemctl --user enable --now llm-usage-viewer.service
+systemctl --user status llm-usage-viewer.service
+journalctl --user -u llm-usage-viewer.service -f   # xem log
+```
+
+- Đã bật `loginctl enable-linger $USER` → service chạy ngay khi bật máy, **không cần đăng nhập**.
+- `.env` được nạp qua `EnvironmentFile` trong unit.
+- Sau khi pull code mới: `npm install` (nếu đổi deps) → `npm run build` → `systemctl --user restart llm-usage-viewer.service`.
+- macOS: thêm vào Login Items.
+
+## Icon desktop (Ubuntu)
+
+Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứng dụng tại `~/.local/share/applications/`):
+
+- Click icon → `scripts/open-app.sh` bật service nếu chưa chạy, chờ app trả lời rồi mở trình duyệt.
+- Icon lấy từ `public/icons/icon-512.png`, copy tại `~/.local/share/icons/llm-usage-viewer.png`.
+- Nếu Ubuntu hỏi "Untrusted application launcher": chuột phải → **Allow Launching**, hoặc chạy `gio set ~/Desktop/llm-usage-viewer.desktop metadata::trusted true`.
+
+## Icon trên thanh trên cùng (Ubuntu/GNOME)
+
+`tray/llm-usage-viewer-tray.py` là một **AppIndicator (StatusNotifierItem)** — hiện icon cạnh các icon Docker/ZCode ở góc phải thanh trên cùng:
+
+- **Click trái**: mở dashboard (tự `systemctl --user start` nếu service đang dừng).
+- **Menu**: trạng thái service, Mở dashboard, Khởi động lại service, Bật/Dừng service, Xem log service.
+- Chỉ dùng PyGObject/Gio có sẵn trên Ubuntu, **không cần cài thêm gói**; icon ở `tray/icon.png`.
+- Tự chạy khi đăng nhập qua `~/.config/autostart/llm-usage-viewer-tray.desktop` — cài lại bằng `./scripts/install-tray-autostart.sh`. Chạy tay:
+  `python3 tray/llm-usage-viewer-tray.py &`
+- Cần extension `ubuntu-appindicators@ubuntu.com` đang bật (mặc định có trên Ubuntu):
+  `gnome-extensions info ubuntu-appindicators@ubuntu.com`
 
 ## Đồng bộ 2 máy (nhà + công) qua Syncthing
 
@@ -95,13 +131,17 @@ lib/
   types.ts, format.ts
 instrumentation.ts      # snapshot boot + interval 10'
 windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
+start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
+scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
+tray/                   # AppIndicator icon thanh trên cùng (Ubuntu/GNOME) + icon
 .env.example
 ```
 
 ## Lưu ý & bẫy
 
 - **Dev qua `127.0.0.1`**: `allowedDevOrigins` đã có trong `next.config.mjs` — thiếu là hydration chết lặng (HMR bị chặn).
-- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`).
+- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`) — dừng `systemctl --user stop llm-usage-viewer` trước khi build nếu bản production đang chạy (Windows: Exit tray, build xong mở lại).
+- **Máy có proxy công ty**: `curl`/trình duyệt có thể đẩy cả localhost qua proxy → kiểm tra bằng `curl --noproxy '*' http://127.0.0.1:3111` (`scripts/open-app.sh` đã thêm `--noproxy '*'`).
 - Nếu có DB nhưng bảng lạ (schema thay đổi): app báo "File không phải DB ZCode hợp lệ".
 
 ## Phase 2 (chưa làm)

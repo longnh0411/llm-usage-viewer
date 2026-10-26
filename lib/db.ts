@@ -16,12 +16,11 @@ function firstExistingDir(candidates: string[]): string {
   return candidates[candidates.length - 1];
 }
 
-/** Đường dẫn folder chứa db.sqlite: biến môi trường > /data (container) > ~/.zcode (máy thật). */
+/** Đường dẫn folder chứa db.sqlite: biến môi trường > ~/.zcode (máy thật). */
 export function dbDir(): string {
   const custom = process.env.ZCODE_DB_DIR;
   if (custom) return custom;
   return firstExistingDir([
-    '/data/zcode-db',
     path.join(os.homedir(), '.zcode', 'cli', 'db'),
   ]);
 }
@@ -30,12 +29,11 @@ export function liveDbPath(): string {
   return path.join(dbDir(), DB_FILENAME);
 }
 
-/** Folder bridge chia sẻ qua Syncthing: biến môi trường > /data (container) > ~/zcode-usage-sync. */
+/** Folder bridge chia sẻ qua Syncthing: biến môi trường > ~/zcode-usage-sync. */
 export function bridgeDir(): string {
   const custom = process.env.BRIDGE_DIR;
   if (custom) return custom;
   return firstExistingDir([
-    '/data/bridge',
     path.join(os.homedir(), 'zcode-usage-sync'),
   ]);
 }

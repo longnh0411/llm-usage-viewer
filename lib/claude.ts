@@ -32,7 +32,6 @@ function claudeProjectsDir(): string {
   const custom = process.env.CLAUDE_PROJECTS_DIR;
   if (custom) return custom;
   return firstExisting([
-    '/data/claude-projects', // container (compose mount)
     path.join(os.homedir(), '.claude', 'projects'),
   ]);
 }
