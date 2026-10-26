@@ -5,7 +5,8 @@ Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc c�
 - **Theo phiên (session)**: input (chia *đọc mới* và *cache đọc*), output, reasoning, số request, số tool call, số agent — dashboard dạng **card**, mỗi card cha gộp các task/subagent inline trong phiên.
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong trang chi tiết phiên.
-- **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **24 giờ (theo giờ) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
+- **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
+- **Limit usage**: đặt ngân sách token theo provider (Ollama, Claude Code, Hyper Champ, hoặc pattern tùy ý khớp `provider_id`/`model_id`) — progress bar đã dùng/tối đa theo kỳ ngày/tuần/tháng, đo từ DB sống. Cấu hình lưu `data/usage-limits.json` (đã gitignore).
 
 > **Snapshot rút gọn**: chỉ chụp 4 bảng thống kê (`session`, `model_usage`, `turn_usage`, `tool_usage`) — bỏ `message`/`part` (nội dung chat, ~107MB) nên snapshot giảm từ ~181MB xuống vài MB, Syncthing đồng bộ gần tức thì. Không có chức năng đọc lại nội dung chat — muốn xem chi tiết một phiên thì mở trong app ZCode.
 
@@ -21,53 +22,25 @@ Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc c�
 
 App chỉ **mở SQLite ở chế độ readonly** — không bao giờ ghi/xóa gì vào DB của ZCode. WAL mode cho phép app đọc trong khi ZCode Desktop đang chạy.
 
-## Chạy ở máy dev
+## Chạy
+
+App chỉ cần **Node 22+**, chạy thẳng (không dùng Docker):
 
 ```bash
 npm install
-npm run dev        # http://localhost:3110
-```
-
-Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: `ZCODE_DB_DIR=/đường/dẫn npm run dev`.
-
-## Chạy KHÔNG Docker (máy không có Docker)
-
-App chỉ cần **Node 22+** — clone + chạy thẳng, không cần Docker Desktop:
-
-```bash
-git clone https://github.com/longnh0411/llm-usage-viewer.git
-cd llm-usage-viewer
-npm install
-npm run dev          # http://localhost:3110 (chế độ dev)
+npm run dev          # http://127.0.0.1:3110 (chế độ dev)
 # hoặc bản production nhẹ hơn:
-npm run build && npm start
+npm run build && npm start   # http://127.0.0.1:3111
 ```
 
+- Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN (`-H 127.0.0.1` trong script `dev`/`start`).
 - Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
   - Linux/macOS: `BRIDGE_DIR=$HOME/zcode-usage-sync`, `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
   - Windows: `BRIDGE_DIR=C:\Users\<tên>\zcode-usage-sync`, `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
 - `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
-- **Tự khởi động khi bật máy** (thay cho Docker Desktop): Windows — tạo `.bat` chạy `npm run start` đặt vào thư mục Startup (`shell:startup`); Linux — systemd user service hoặc thêm vào autostart; macOS — Login Items.
-- Snapshot/Syncthing **không phụ thuộc Docker**: chỉ cần share folder bridge (`zcode-usage-sync`) như thường.
-
-## Đóng gói Docker + tự khởi động cùng Docker Desktop
-
-```bash
-./deploy.sh            # build image + docker compose up -d → http://localhost:3111
-./deploy.sh --export   # + xuất image tar vào ~/zcode-usage-sync/images/ (đồng bộ máy kia)
-```
-
-- `restart: unless-stopped` → container tự bật **mỗi lần Docker Desktop khởi động**
-  (nhớ bật *Settings → General → Start Docker Desktop when you log in*).
-- Volumes:
-
-```yaml
-volumes:
-  - ${ZCODE_DB_DIR:-$HOME/.zcode/cli/db}:/data/zcode-db:ro   # DB ZCode (readonly)
-  - ${BRIDGE_DIR:-$HOME/zcode-usage-sync}:/data/bridge        # folder bridge r/w
-```
-
-Đường dẫn khác máy → copy `.env.example` thành `.env` và đặt `ZCODE_DB_DIR` / `BRIDGE_DIR` / `MACHINE_LABEL`.
+- **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang. Linux — systemd user service; macOS — Login Items.
+- Snapshot/Syncthing chạy bình thường: chỉ cần share folder bridge (`zcode-usage-sync`).
+- Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR`.
 
 ## Đồng bộ 2 máy (nhà + công) qua Syncthing
 
@@ -84,7 +57,6 @@ Syncthing cần cả 2 máy online cùng lúc — nếu không, đưa snapshot v
 1. Máy home: `.env` đặt `MACHINE_LABEL=home`; máy công: `MACHINE_LABEL=work`.
 2. Cài [Syncthing](https://docs.syncthing.net/) trên 2 máy, **share folder `~/zcode-usage-sync`** 2 chiều (muốn tự chạy nền Linux: `syncthing` + process autostart).
 3. App mỗi máy quét mọi `*.snapshot.sqlite` trong bridge → dashboard có picker "Nguồn" để xem **phiên của cả 2 máy**, badge nhãn (home/work/DB sống).
-4. Image cần gói sang máy nếu không build được ở đó: `deploy.sh --export` → Syncthing sẽ chuyển file → bên kia `docker load`.
 
 Máy này không có ZCode? App vẫn chạy xem được snapshot của máy kia.
 
@@ -122,15 +94,14 @@ lib/
   snapshot.ts           # rút gọn DB (4 bảng thống kê) → bridge, file-lock + journal DELETE
   types.ts, format.ts
 instrumentation.ts      # snapshot boot + interval 10'
-Dockerfile, docker-compose.yml, .env.example, deploy.sh
+windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
+.env.example
 ```
 
 ## Lưu ý & bẫy
 
 - **Dev qua `127.0.0.1`**: `allowedDevOrigins` đã có trong `next.config.mjs` — thiếu là hydration chết lặng (HMR bị chặn).
-- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`); build trong Docker thì không ảnh hưởng vì ignore context.
-- **Docker Desktop macOS/Windows**: cần share folder chứa DB trong *Settings → Resources → File Sharing*; đường dẫn Windows đặt dạng `- C:/Users/<tên>/.zcode/cli/db` hoặc WSL.
-- **Permission**: container chạy non-root default vẫn ghi được vì bridge mount; nếu volume của user khác → thêm `user: "1000:1000"` trong compose.
+- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`).
 - Nếu có DB nhưng bảng lạ (schema thay đổi): app báo "File không phải DB ZCode hợp lệ".
 
 ## Phase 2 (chưa làm)

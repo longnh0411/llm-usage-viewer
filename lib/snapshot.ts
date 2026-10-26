@@ -27,8 +27,8 @@ export function snapshotFileFor(label: string): string {
 /**
  * Tạo snapshot rút gọn: 1 file sqlite thuần (journal DELETE) chỉ chứa KEEP_TABLES.
  * Serialize bằng file-lock (mkdir) vì Next có thể chạy nhiều worker process;
- * file dựng tạm nằm ở local fs container (backup/copy nhanh, tránh fsync-storm
- * trên bind mount Docker Desktop) rồi cp 1 lần liền nét sang bridge.
+ * file dựng tạm nằm ở local fs (backup/copy nhanh, tránh fsync-storm trên fs
+ * mạng/đồng bộ) rồi cp 1 lần liền nét sang bridge.
  */
 export async function takeSnapshot(force = false): Promise<{ ok: boolean; file?: string; skipped?: boolean; error?: string }> {
   const live = path.join(dbDir(), DB_FILENAME);

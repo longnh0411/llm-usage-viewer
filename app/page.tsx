@@ -24,6 +24,7 @@ import {
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
 import { DailyChart, keyVi } from '@/components/DailyChart';
+import { UsageLimits } from '@/components/UsageLimits';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import type { DailyTotals } from '@/components/DailyChart';
 import { fmtInt, fmtRelative, fmtSourceBytes } from '@/lib/format';
@@ -39,7 +40,7 @@ interface SessionsResp {
 }
 
 const WINDOWS: { id: string; label: string }[] = [
-  { id: '24h', label: '24 giờ' },
+  { id: 'today', label: 'Hôm nay' },
   { id: '7d', label: '1 tuần' },
   { id: '30d', label: '1 tháng' },
   { id: '90d', label: '3 tháng' },
@@ -69,7 +70,7 @@ export default function DashboardPage() {
   const [hiddenEmpty, setHiddenEmpty] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [win, setWin] = useState('30d');
+  const [win, setWin] = useState('today');
   const [totals, setTotals] = useState<DailyTotals | null>(null);
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -345,6 +346,9 @@ export default function DashboardPage() {
                 />
               </div>
             </section>
+
+            {/* ===================== LIMIT USAGE ===================== */}
+            <UsageLimits nonce={nonce} />
 
             {/* ===================== CHART ===================== */}
             <DailyChart source={source} win={win} onTotals={setTotals} nonce={nonce} />

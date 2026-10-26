@@ -41,7 +41,8 @@ interface DailyResp {
 }
 
 export const WINDOW_LABELS: Record<string, string> = {
-  '24h': '24 giờ',
+  today: 'Hôm nay',
+  '24h': 'Hôm nay',
   '7d': '1 tuần',
   '30d': '1 tháng',
   '90d': '3 tháng',

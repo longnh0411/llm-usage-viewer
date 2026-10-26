@@ -199,11 +199,13 @@ export function listSessions(db: Database.Database, opts: ListSessionsOpts = {})
 
 /* ---------- token theo ngày ---------- */
 
-export type TimelineWindow = '24h' | '7d' | '30d' | '90d' | 'all';
+export type TimelineWindow = 'today' | '7d' | '30d' | '90d' | 'all';
 
 export interface TimelineOpts {
   mode: 'hour' | 'day';
   count: number;
+  /** mode 'hour': chỉ lấy từ 00:00 hôm nay (không lăn ngược 24h) */
+  todayOnly?: boolean;
   /** IANA timezone (mặc định Việt Nam) */
   tz?: string;
 }
@@ -252,21 +254,32 @@ export function usageTimeline(db: Database.Database, opts: TimelineOpts): DailyR
   const now = Date.now();
 
   const newBucket = (k: string): DailyRow => ({ date: k, freshIn: 0, cacheRead: 0, output: 0, reasoning: 0, reqCount: 0, agentFreshIn: 0, toolCalls: 0 });
+  const todayKey = dateKey(now, tz) ?? new Date().toISOString().slice(0, 10);
+  // nửa đêm local (VN = UTC+7 → midnight local = midnight-UTC TRỪ offset)
+  const midnightLocal = Date.parse(`${todayKey}T00:00:00Z`) - tzOffsetMs(tz, Date.parse(`${todayKey}T00:00:00Z`));
   let fromTs: number;
   let keys: string[];
 
   if (opts.mode === 'hour') {
-    const nowHour = Math.floor(now / 3_600_000) * 3_600_000;
-    const count = Math.min(240, Math.max(1, opts.count));
-    fromTs = nowHour - (count - 1) * 3_600_000;
-    keys = Array.from({ length: count }, (_, i) => {
-      const t = fromTs + i * 3_600_000;
-      return `${dateKey(t, tz)} ${hourKey(t, tz)}:00`;
-    });
+    if (opts.todayOnly) {
+      // 'Hôm nay': các cột giờ từ 00:00 hôm nay tới giờ hiện tại
+      fromTs = midnightLocal;
+      const count = Math.max(1, Math.floor((now - midnightLocal) / 3_600_000) + 1);
+      keys = Array.from({ length: count }, (_, i) => {
+        const t = fromTs + i * 3_600_000;
+        return `${dateKey(t, tz)} ${hourKey(t, tz)}:00`;
+      });
+    } else {
+      // lăn N giờ kể từ giờ hiện tại
+      const nowHour = Math.floor(now / 3_600_000) * 3_600_000;
+      const count = Math.min(240, Math.max(1, opts.count));
+      fromTs = nowHour - (count - 1) * 3_600_000;
+      keys = Array.from({ length: count }, (_, i) => {
+        const t = fromTs + i * 3_600_000;
+        return `${dateKey(t, tz)} ${hourKey(t, tz)}:00`;
+      });
+    }
   } else {
-    const todayKey = dateKey(now, tz) ?? new Date().toISOString().slice(0, 10);
-    // nửa đêm local (VN = UTC+7 → midnight local = midnight-UTC TRỪ offset)
-    const midnightLocal = Date.parse(`${todayKey}T00:00:00Z`) - tzOffsetMs(tz, Date.parse(`${todayKey}T00:00:00Z`));
     let count: number;
     if (opts.count < 0) {
       // 'all': tính từ ngày request đầu tiên trong nguồn (capped 400 ngày cho chart khả thi)

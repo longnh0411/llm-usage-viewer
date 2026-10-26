@@ -7,9 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "next dev -p 3110",
+    "dev": "next dev -H 127.0.0.1 -p 3110",
     "build": "next build",
-    "start": "next start -p ${PORT:-3111}",
+    "start": "next start -H 127.0.0.1 -p 3111",
     "db:snapshot": "node -e \"import('./lib/node-snapshot-test.mjs')\" 2>/dev/null || node --experimental-strip-types scripts/snapshot.mjs"
   },
   "dependencies": {
@@ -28,5 +28,8 @@
     "@types/react-dom": "^19.2.3",
     "tailwindcss": "^4.1.16",
     "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
   }
 }
