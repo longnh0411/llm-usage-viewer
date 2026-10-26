@@ -30,7 +30,7 @@ npm run dev        # http://localhost:3110
 
 Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: `ZCODE_DB_DIR=/đường/dẫn npm run dev`.
 
-## Chạy KHÔNG Docker (máy không có Docker)
+## Chạy trực tiếp bằng Node (không Docker)
 
 App chỉ cần **Node 22+** — clone + chạy thẳng, không cần Docker Desktop:
 
@@ -40,34 +40,49 @@ cd llm-usage-viewer
 npm install
 npm run dev          # http://localhost:3110 (chế độ dev)
 # hoặc bản production nhẹ hơn:
-npm run build && npm start
+npm run build && npm start   # http://localhost:3111
 ```
 
 - Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
   - Linux/macOS: `BRIDGE_DIR=$HOME/zcode-usage-sync`, `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
   - Windows: `BRIDGE_DIR=C:\Users\<tên>\zcode-usage-sync`, `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
 - `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
-- **Tự khởi động khi bật máy** (thay cho Docker Desktop): Windows — tạo `.bat` chạy `npm run start` đặt vào thư mục Startup (`shell:startup`); Linux — systemd user service hoặc thêm vào autostart; macOS — Login Items.
-- Snapshot/Syncthing **không phụ thuộc Docker**: chỉ cần share folder bridge (`zcode-usage-sync`) như thường.
+- Snapshot/Syncthing chỉ cần share folder bridge (`zcode-usage-sync`) — không liên quan gì tới Docker.
 
-## Đóng gói Docker + tự khởi động cùng Docker Desktop
+## Tự khởi động khi bật máy (Ubuntu/Linux)
+
+Repo có `start.sh` — tự `npm run build` nếu chưa có `.next/BUILD_ID`, rồi `npm start` ở port 3111. systemd **user service** `~/.config/systemd/user/llm-usage-viewer.service` gọi script này:
 
 ```bash
-./deploy.sh            # build image + docker compose up -d → http://localhost:3111
-./deploy.sh --export   # + xuất image tar vào ~/zcode-usage-sync/images/ (đồng bộ máy kia)
+systemctl --user enable --now llm-usage-viewer.service
+systemctl --user status llm-usage-viewer.service
+journalctl --user -u llm-usage-viewer.service -f   # xem log
 ```
 
-- `restart: unless-stopped` → container tự bật **mỗi lần Docker Desktop khởi động**
-  (nhớ bật *Settings → General → Start Docker Desktop when you log in*).
-- Volumes:
+- Đã bật `loginctl enable-linger $USER` → service chạy ngay khi bật máy, **không cần đăng nhập**.
+- `.env` được nạp qua `EnvironmentFile` trong unit.
+- Sau khi pull code mới: `npm install` (nếu đổi deps) → `npm run build` → `systemctl --user restart llm-usage-viewer.service`.
+- Windows: tạo `.bat` chạy `npm start` trong thư mục Startup (`shell:startup`). macOS: thêm vào Login Items.
 
-```yaml
-volumes:
-  - ${ZCODE_DB_DIR:-$HOME/.zcode/cli/db}:/data/zcode-db:ro   # DB ZCode (readonly)
-  - ${BRIDGE_DIR:-$HOME/zcode-usage-sync}:/data/bridge        # folder bridge r/w
-```
+## Icon desktop (Ubuntu)
 
-Đường dẫn khác máy → copy `.env.example` thành `.env` và đặt `ZCODE_DB_DIR` / `BRIDGE_DIR` / `MACHINE_LABEL`.
+Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứng dụng tại `~/.local/share/applications/`):
+
+- Click icon → `scripts/open-app.sh` bật service nếu chưa chạy, chờ app trả lời rồi mở trình duyệt.
+- Icon lấy từ `public/icons/icon-512.png`, copy tại `~/.local/share/icons/llm-usage-viewer.png`.
+- Nếu Ubuntu hỏi "Untrusted application launcher": chuột phải → **Allow Launching**, hoặc chạy `gio set ~/Desktop/llm-usage-viewer.desktop metadata::trusted true`.
+
+## Icon trên thanh trên cùng (Ubuntu/GNOME)
+
+`tray/llm-usage-viewer-tray.py` là một **AppIndicator (StatusNotifierItem)** — hiện icon cạnh các icon Docker/ZCode ở góc phải thanh trên cùng:
+
+- **Click trái**: mở dashboard (tự `systemctl --user start` nếu service đang dừng).
+- **Menu**: trạng thái service, Mở dashboard, Khởi động lại service, Bật/Dừng service, Xem log service.
+- Chỉ dùng PyGObject/Gio có sẵn trên Ubuntu, **không cần cài thêm gói**; icon ở `tray/icon.png`.
+- Tự chạy khi đăng nhập qua `~/.config/autostart/llm-usage-viewer-tray.desktop` — cài lại bằng `./scripts/install-tray-autostart.sh`. Chạy tay:
+  `python3 tray/llm-usage-viewer-tray.py &`
+- Cần extension `ubuntu-appindicators@ubuntu.com` đang bật (mặc định có trên Ubuntu):
+  `gnome-extensions info ubuntu-appindicators@ubuntu.com`
 
 ## Đồng bộ 2 máy (nhà + công) qua Syncthing
 
@@ -84,7 +99,6 @@ Syncthing cần cả 2 máy online cùng lúc — nếu không, đưa snapshot v
 1. Máy home: `.env` đặt `MACHINE_LABEL=home`; máy công: `MACHINE_LABEL=work`.
 2. Cài [Syncthing](https://docs.syncthing.net/) trên 2 máy, **share folder `~/zcode-usage-sync`** 2 chiều (muốn tự chạy nền Linux: `syncthing` + process autostart).
 3. App mỗi máy quét mọi `*.snapshot.sqlite` trong bridge → dashboard có picker "Nguồn" để xem **phiên của cả 2 máy**, badge nhãn (home/work/DB sống).
-4. Image cần gói sang máy nếu không build được ở đó: `deploy.sh --export` → Syncthing sẽ chuyển file → bên kia `docker load`.
 
 Máy này không có ZCode? App vẫn chạy xem được snapshot của máy kia.
 
@@ -122,15 +136,17 @@ lib/
   snapshot.ts           # rút gọn DB (4 bảng thống kê) → bridge, file-lock + journal DELETE
   types.ts, format.ts
 instrumentation.ts      # snapshot boot + interval 10'
-Dockerfile, docker-compose.yml, .env.example, deploy.sh
+start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
+scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
+tray/                   # AppIndicator icon trên thanh trên cùng + icon
+.env.example
 ```
 
 ## Lưu ý & bẫy
 
 - **Dev qua `127.0.0.1`**: `allowedDevOrigins` đã có trong `next.config.mjs` — thiếu là hydration chết lặng (HMR bị chặn).
-- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`); build trong Docker thì không ảnh hưởng vì ignore context.
-- **Docker Desktop macOS/Windows**: cần share folder chứa DB trong *Settings → Resources → File Sharing*; đường dẫn Windows đặt dạng `- C:/Users/<tên>/.zcode/cli/db` hoặc WSL.
-- **Permission**: container chạy non-root default vẫn ghi được vì bridge mount; nếu volume của user khác → thêm `user: "1000:1000"` trong compose.
+- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`) — dừng `systemctl --user stop llm-usage-viewer` trước khi build nếu bản production đang chạy.
+- **Máy có proxy công ty**: `curl`/trình duyệt có thể đẩy cả localhost qua proxy → kiểm tra bằng `curl --noproxy '*' http://127.0.0.1:3111` (`scripts/open-app.sh` đã thêm `--noproxy '*'`).
 - Nếu có DB nhưng bảng lạ (schema thay đổi): app báo "File không phải DB ZCode hợp lệ".
 
 ## Phase 2 (chưa làm)
