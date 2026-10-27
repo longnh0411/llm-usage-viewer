@@ -21,7 +21,6 @@ import {
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
 import { DailyChart, keyVi } from '@/components/DailyChart';
-import { UsageBudget } from '@/components/UsageBudget';
 import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SessionDrawer } from '@/components/SessionDrawer';
@@ -333,9 +332,6 @@ export default function DashboardPage() {
                 />
               </div>
             </section>
-
-            {/* ===================== LIMIT USAGE ===================== */}
-            <UsageBudget nonce={nonce} />
 
             {/* ===================== CHART ===================== */}
             <DailyChart source={source} win={win} onTotals={setTotals} nonce={nonce} />
