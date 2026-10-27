@@ -24,6 +24,7 @@ import { DailyChart, keyVi } from '@/components/DailyChart';
 import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SessionDrawer } from '@/components/SessionDrawer';
+import { OllamaQuota } from '@/components/OllamaQuota';
 import type { DailyTotals } from '@/components/DailyChart';
 import { fmtInt, fmtRelative, fmtSourceBytes } from '@/lib/format';
 
@@ -467,6 +468,9 @@ export default function DashboardPage() {
         onBack={backSession}
         canBack={openHistory.length > 0}
       />
+
+      {/* ===================== HẠN MỨC OLLAMA (float) ===================== */}
+      <OllamaQuota />
     </div>
   );
 }

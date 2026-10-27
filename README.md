@@ -7,7 +7,7 @@ Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc c�
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
-- **Limit usage**: đặt ngân sách token theo provider (Ollama, Claude Code, Hyper Champ, hoặc pattern tùy ý khớp `provider_id`/`model_id`) — progress bar đã dùng/tối đa theo kỳ ngày/tuần/tháng, đo từ DB sống. Cấu hình lưu `data/usage-limits.json` (đã gitignore).
+- **Hạn mức Ollama (nút nổi góc phải)**: click nút Ollama nổi trên dashboard → popup hạn mức: **Session usage / Weekly usage** (bar % used + "Resets in …", reset 5h neo 0/5/10/15/20 UTC — tuần neo thứ Hai 00:00 UTC như extension ollama-cloud-usage), **Models used** theo từng cửa sổ, tổng **Requests (7d)** — gọi `GET /api/balance` + `GET /api/usage` của ollama.com. Server cache 60s (giới hạn 10 req/phút), client chỉ poll khi tab đang focus. Cần `OLLAMA_API_KEY` trong `.env` (lấy tại ollama.com/settings/keys).
 
 > **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB.
 
@@ -99,7 +99,7 @@ Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claud
 ```
 app/                    # Next.js App Router (page + api routes)
                       # dashboard = card view, subagent inline trong card cha
-components/             # DailyChart, UsageLimits, SessionDrawer (panel chi tiết), LiveTokens, SessionContext
+components/             # DailyChart, OllamaQuota (nút nổi hạn mức Ollama), SessionDrawer (panel chi tiết), LiveTokens, SessionContext
 lib/
   db.ts                 # đường dẫn + openReadonly
   sources.ts            # registry nguồn (live + claude jsonl), cache connection
