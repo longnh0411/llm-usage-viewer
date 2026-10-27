@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -26,6 +25,7 @@ import type { SessionRow } from '@/lib/types';
 import { DailyChart, keyVi } from '@/components/DailyChart';
 import { UsageLimits } from '@/components/UsageLimits';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { SessionDrawer } from '@/components/SessionDrawer';
 import type { DailyTotals } from '@/components/DailyChart';
 import { fmtInt, fmtRelative, fmtSourceBytes } from '@/lib/format';
 
@@ -75,6 +75,8 @@ export default function DashboardPage() {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [nonce, setNonce] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [openHistory, setOpenHistory] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   /* keyboard ⌘K → focus search */
@@ -165,6 +167,20 @@ export default function DashboardPage() {
 
   const copyId = async (id: string) => {
     try { await navigator.clipboard.writeText(id); } catch { /* bỏ qua */ }
+  };
+
+  const openSession = (next: string) => {
+    if (openId && openId !== next) setOpenHistory((h) => [...h.slice(-9), openId]);
+    setOpenId(next);
+  };
+  const closeSession = () => {
+    setOpenId(null);
+    setOpenHistory([]);
+  };
+  const backSession = () => {
+    const prev = openHistory[openHistory.length - 1];
+    setOpenHistory((h) => h.slice(0, -1));
+    setOpenId(prev ?? null);
   };
 
   return (
@@ -397,11 +413,12 @@ export default function DashboardPage() {
                   <SessionCard
                     key={s.id}
                     s={s}
-                    source={source}
                     isActive={page === 1 && i === 0}
                     expanded={expanded.has(s.id)}
                     onToggle={() => toggleChildren(s.id)}
                     onCopy={copyId}
+                    onOpen={() => openSession(s.id)}
+                    onOpenChild={openSession}
                   />
                 ))}
               </div>
@@ -470,6 +487,18 @@ export default function DashboardPage() {
           </div>
         </div>
       </footer>
+
+      {/* ===================== SESSION DRAWER (Jira-style) ===================== */}
+      <SessionDrawer
+        openId={openId}
+        source={source}
+        sourceKind={selected?.kind ?? null}
+        sourceLabel={selected?.label ?? ''}
+        onClose={closeSession}
+        onOpenSession={openSession}
+        onBack={backSession}
+        canBack={openHistory.length > 0}
+      />
     </div>
   );
 }
@@ -540,31 +569,36 @@ function KpiCard({
 
 function SessionCard({
   s,
-  source,
   isActive,
   expanded,
   onToggle,
   onCopy,
+  onOpen,
+  onOpenChild,
 }: {
   s: SessionRow;
-  source: string;
   isActive: boolean;
   expanded: boolean;
   onToggle: () => void;
   onCopy: (id: string) => void;
+  onOpen: () => void;
+  onOpenChild: (id: string) => void;
 }) {
   const fresh = Math.max(0, s.inputTokens - s.cacheRead);
-  const href = `/session/${encodeURIComponent(s.id)}?src=${encodeURIComponent(source)}`;
   const models = s.models.slice(0, 2);
 
   return (
-    <article className="bg-obsidian-900/90 hover:bg-obsidian-850/90 border border-obsidian-border hover:border-obsidian-700 rounded-xl p-4 transition-all duration-200">
+    <article
+      onClick={onOpen}
+      title="Mở chi tiết phiên (panel bên phải)"
+      className="bg-obsidian-900/90 hover:bg-obsidian-850/90 border border-obsidian-border hover:border-obsidian-700 rounded-xl p-4 transition-all duration-200 cursor-pointer"
+    >
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-2 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={href} className="text-sm font-semibold text-accent-cyan hover:underline tracking-tight min-w-0 truncate max-w-full" title={s.title}>
+            <span className="text-sm font-semibold text-accent-cyan hover:underline tracking-tight min-w-0 truncate max-w-full" title={s.title}>
               {s.title}
-            </Link>
+            </span>
             {isActive ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded font-mono bg-emerald-950/70 text-emerald-400 border border-emerald-800/40">
                 active
@@ -592,7 +626,10 @@ function SessionCard({
             ) : null}
             {s.agentCount > 0 ? (
               <button
-                onClick={onToggle}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggle();
+                }}
                 className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-950/40 text-accent-amber border border-amber-800/40 text-[11px] font-mono hover:bg-amber-950/70 transition-colors"
               >
                 <Play className="w-2.5 h-2.5 fill-current" />
@@ -608,10 +645,13 @@ function SessionCard({
           {expanded && s.children && s.children.length > 0 ? (
             <div className="space-y-1 border-l-2 border-violet-800/40 pl-3 py-1 mt-1">
               {s.children.map((c) => (
-                <Link
+                <button
                   key={c.id}
-                  href={`/session/${encodeURIComponent(c.id)}?src=${encodeURIComponent(source)}`}
-                  className="flex items-center gap-2 rounded-md bg-obsidian-950 px-2 py-1 hover:bg-obsidian-800 text-[11px]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenChild(c.id);
+                  }}
+                  className="w-full flex items-center gap-2 rounded-md bg-obsidian-950 px-2 py-1 hover:bg-obsidian-800 text-[11px] text-left"
                   title={c.title}
                 >
                   <span className="min-w-0 truncate text-obsidian-text">↳ {c.title}</span>
@@ -620,7 +660,7 @@ function SessionCard({
                     <span className="text-accent-cyan">{fmtSplit(c.outputTokens).num} {fmtSplit(c.outputTokens).unit}</span>
                     <span>{fmtInt(c.reqCount)} req</span>
                   </span>
-                </Link>
+                </button>
               ))}
             </div>
           ) : null}
@@ -635,19 +675,25 @@ function SessionCard({
           </div>
           <div className="flex items-center gap-1 pl-2 border-l border-obsidian-border">
             <button
-              onClick={() => onCopy(s.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy(s.id);
+              }}
               title="Sao chép Session ID"
               className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
             >
               <Terminal className="w-4 h-4" />
             </button>
-            <Link
-              href={href}
-              title="Chi tiết phiên"
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+              title="Chi tiết phiên (panel)"
               className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-            </Link>
+            </button>
           </div>
         </div>
       </div>

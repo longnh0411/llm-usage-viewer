@@ -3,12 +3,13 @@
 Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc của ZCode (`~/.zcode/cli/db/db.sqlite`) kèm thống kê token:
 
 - **Theo phiên (session)**: input (chia *đọc mới* và *cache đọc*), output, reasoning, số request, số tool call, số agent — dashboard dạng **card**, mỗi card cha gộp các task/subagent inline trong phiên.
+- **Chi tiết phiên = slide-over panel kiểu Jira**: click card/bài phiйn → panel bên phải trượt ra (~40% màn hình) thay vì sang trang riêng. Panel gồm: **Token realtime** (poll 1 giây, chart token/s 60 giây gần nhất + tốc độ request mới nhất + TTFT — chỉ nguồn live), **Context phiên** (transcript user prompt → assistant trả lời → tool call, đọc bảng `message`/`part` — chỉ nguồn live), tổng token, bảng theo model, agents (click để xem tiếp phiên con), tools (gập gọn), turns.
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
-- **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong trang chi tiết phiên.
+- **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
 - **Limit usage**: đặt ngân sách token theo provider (Ollama, Claude Code, Hyper Champ, hoặc pattern tùy ý khớp `provider_id`/`model_id`) — progress bar đã dùng/tối đa theo kỳ ngày/tuần/tháng, đo từ DB sống. Cấu hình lưu `data/usage-limits.json` (đã gitignore).
 
-> **Snapshot rút gọn**: chỉ chụp 4 bảng thống kê (`session`, `model_usage`, `turn_usage`, `tool_usage`) — bỏ `message`/`part` (nội dung chat, ~107MB) nên snapshot giảm từ ~181MB xuống vài MB, Syncthing đồng bộ gần tức thì. Không có chức năng đọc lại nội dung chat — muốn xem chi tiết một phiên thì mở trong app ZCode.
+> **Snapshot rút gọn**: chỉ chụp 4 bảng thống kê (`session`, `model_usage`, `turn_usage`, `tool_usage`) — bỏ `message`/`part` (nội dung chat, ~107MB) nên snapshot giảm từ ~181MB xuống vài MB, Syncthing đồng bộ gần tức thì. Nội dung chat (Context phiên) chỉ đọc được ở nguồn **live** của máy sở hữu DB; snapshot không chụp nên nguồn kia xem được số liệu nhưng không có transcript.
 
 ## Cách dữ liệu hiểu
 
@@ -122,7 +123,7 @@ Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claud
 ```
 app/                    # Next.js App Router (page + api routes)
                       # dashboard = card view, subagent inline trong card cha
-components/             # UsageCards…
+components/             # DailyChart, UsageLimits, SessionDrawer (panel chi tiết), LiveTokens, SessionContext
 lib/
   db.ts                 # đường dẫn + openReadonly
   sources.ts            # registry nguồn (live + snapshot), cache connection

@@ -2,8 +2,14 @@ import type Database from 'better-sqlite3';
 import type { DailyRow } from './types-daily';
 import type {
   AgentRow,
+  ContextMessage,
+  ContextPart,
+  LiveBucket,
+  LiveFeed,
+  LiveLatest,
   ModelRow,
   NoToolTokens,
+  SessionContext,
   SessionDetail,
   SessionRow,
   ToolRow,
@@ -648,5 +654,254 @@ export function getSessionDetail(db: Database.Database, id: string): SessionDeta
     noTool,
     agents: activeAgents,
     agentsTotals,
+  };
+}
+
+/* ---------- feed realtime (chỉ nguồn live — model_usage có cột ms) ---------- */
+
+const notAvailable = (reason: string): LiveFeed => ({
+  live: false,
+  reason,
+  running: false,
+  totals: emptyUsage(),
+  buckets: [],
+  latest: null,
+});
+
+/** Cột timestamp miligiây của live DB (first_token_at/duration_ms) — claude adapter không có. */
+function hasLiveColumns(db: Database.Database): boolean {
+  try {
+    db.prepare('SELECT first_token_at, completed_at, duration_ms FROM model_usage LIMIT 0').all();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Nạp feed realtime của 1 phiên: tổng token + buckets token/s 60 giây cũ → mới + request mới nhất. */
+export function getLiveFeed(db: Database.Database, id: string, windowSec = 60): LiveFeed {
+  if (!hasLiveColumns(db)) {
+    return notAvailable('Nguồn này không ghi được real-time (chỉ có DB live của máy này)');
+  }
+
+  // tổng token của phiên (include cả cancelled/error khi có token — cùng kỳ vọng getSessionDetail)
+  const totals = usageOf(db, id);
+
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
+  const buckets: LiveBucket[] = Array.from({ length: windowSec }, (_, i) => ({
+    sec: nowSec - windowSec + 1 + i,
+    fresh: 0,
+    gen: 0,
+    req: 0,
+  }));
+  const bySec = new Map(buckets.map((b) => [b.sec, b]));
+
+  type RawBucket = { sec: number; fresh: number | null; gen: number | null; req: number };
+  for (const r of db
+    .prepare(
+      `SELECT CAST(completed_at/1000 AS INTEGER) AS sec,
+              SUM(input_tokens - cache_read_input_tokens) AS fresh,
+              SUM(output_tokens + reasoning_tokens) AS gen,
+              COUNT(*) AS req
+       FROM model_usage
+       WHERE session_id = ? AND status = 'completed'
+         AND completed_at IS NOT NULL AND completed_at >= ?
+       GROUP BY sec`,
+    )
+    .all(id, (nowSec - windowSec) * 1000) as RawBucket[]) {
+    const b = bySec.get(r.sec);
+    if (b) {
+      b.fresh = n(r.fresh);
+      b.gen = n(r.gen);
+      b.req = n(r.req);
+    }
+  }
+
+  const last = db
+    .prepare(
+      `SELECT model_id, completed_at, duration_ms, time_to_first_token_ms,
+              output_tokens, reasoning_tokens
+       FROM model_usage
+       WHERE session_id = ? AND completed_at IS NOT NULL
+       ORDER BY completed_at DESC LIMIT 1`,
+    )
+    .get(id) as Record<string, unknown> | undefined;
+
+  let latest: LiveLatest | null = null;
+  if (last) {
+    const dur = n(last.duration_ms);
+    const gen = n(last.output_tokens) + n(last.reasoning_tokens);
+    latest = {
+      modelId: s(last.model_id),
+      completedAt: n(last.completed_at),
+      durationMs: dur > 0 ? dur : null,
+      ttftMs: n(last.time_to_first_token_ms) > 0 ? n(last.time_to_first_token_ms) : null,
+      genTokS: dur > 0 ? Math.round((gen * 1000) / dur) : null,
+      outTokens: gen,
+    };
+  }
+
+  // "đang chạy": có request được ghi started_at (kể cả chưa hoàn tất) mới hơn completed_at cuối
+  let running = false;
+  try {
+    const m = db
+      .prepare('SELECT MAX(started_at) AS ms, MAX(completed_at) AS mc FROM model_usage WHERE session_id = ?')
+      .get(id) as Record<string, unknown>;
+    running = n(m.ms) > n(m.mc) && n(m.ms) > 0;
+  } catch {
+    running = false;
+  }
+
+  return { live: true, running, totals, buckets, latest };
+}
+
+/* ---------- context (transcript) của phiên — đọc message + part (chỉ live) ---------- */
+
+function hasTables(db: Database.Database, tables: string[]): boolean {
+  const names = new Set(
+    (
+      db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]
+    ).map((r) => r.name),
+  );
+  return tables.every((t) => names.has(t));
+}
+
+const CLIP = 240;
+
+/** N transcript của phiên: user prompt → assistant (text/reasoning gập/tool) — chỉ DB live có bảng message/part. */
+export function getSessionContext(
+  db: Database.Database,
+  id: string,
+  limit = 40,
+  beforeSeq?: number,
+): SessionContext {
+  if (!hasTables(db, ['message', 'part'])) {
+    return {
+      available: false,
+      reason: 'Nguồn này không có bảng chat (snapshot không chụp message/part) — mở nguồn live của máy sở hữu DB để xem.',
+      moreOlder: false,
+      oldestSeq: null,
+      messages: [],
+    };
+  }
+
+  const maxLoad = Math.min(200, Math.max(10, limit));
+  const params: unknown[] = [id];
+  let olderWhere = '';
+  if (beforeSeq !== undefined && beforeSeq !== null) {
+    olderWhere = ' AND sequence < ?';
+    params.push(beforeSeq);
+  }
+  params.push(maxLoad);
+
+  // lấy TỚI maxLoad message MỚI XUỐNG CUỐI (order desc), rồi lật lại chronologically
+  const rawMessages = (
+    db
+      .prepare(
+        `SELECT sequence AS seq, id, data FROM message
+         WHERE session_id = ?${olderWhere}
+         ORDER BY sequence DESC LIMIT ?`,
+      )
+      .all(...params) as Record<string, unknown>[]
+  ).reverse();
+
+  if (rawMessages.length === 0) {
+    return { available: true, moreOlder: false, oldestSeq: null, messages: [] };
+  }
+  const ids = rawMessages.map((m) => m.id as string);
+  const named = ids.map(() => '?').join(',');
+  const partRows = (
+    db
+      .prepare(
+        `SELECT message_id AS mid, sequence, data FROM part
+         WHERE session_id = ? AND message_id IN (${named})
+         ORDER BY sequence`,
+      )
+      .all(id, ...ids) as Record<string, unknown>[]
+  ).map((p) => ({ mid: p.mid as string, data: p.data as string }));
+
+  const partsBy = new Map<string, Record<string, unknown>[]>();
+  for (const p of partRows) {
+    try {
+      const parsed = JSON.parse(p.data) as Record<string, unknown>;
+      const list = partsBy.get(p.mid) ?? [];
+      list.push(parsed);
+      partsBy.set(p.mid, list);
+    } catch {
+      // part JSON dở dang — bỏ qua phần tử này
+    }
+  }
+
+  const messages: ContextMessage[] = [];
+  for (const m of rawMessages) {
+    let data: Record<string, unknown> | null = null;
+    try {
+      data = JSON.parse(m.data as string) as Record<string, unknown>;
+    } catch {
+      data = null;
+    }
+    const role = data?.role === 'user' ? 'user' : 'assistant';
+    const sem = (data?.semantics ?? {}) as Record<string, unknown>;
+
+    // assistant trống là timeline event hệ thống (đổi model, compact…) — không phải nội dung chat
+    if (role === 'assistant' && sem.kind === 'timeline_event') continue;
+
+    const time = (data?.time ?? {}) as Record<string, unknown>;
+    const parts: ContextPart[] = [];
+    for (const pd of partsBy.get(m.id as string) ?? []) {
+      const d = pd as Record<string, unknown>;
+      const type = d.type;
+      if (type === 'text' && typeof d.text === 'string' && d.text.trim()) {
+        parts.push({ kind: 'text', text: d.text });
+      } else if (type === 'reasoning' && typeof d.text === 'string' && d.text.trim()) {
+        parts.push({ kind: 'reasoning', text: d.text });
+      } else if (type === 'tool') {
+        const st = (d.state ?? {}) as Record<string, unknown>;
+        let preview: string | undefined;
+        if (typeof st.output === 'string' && st.output.trim()) {
+          preview = st.output.length > CLIP ? st.output.slice(0, CLIP) + '…' : st.output;
+        }
+        parts.push({
+          kind: 'tool',
+          toolName: ((d.tool as string) ?? (st.title as string) ?? 'tool').replace(/^(zcode-)/, ''),
+          status: String(st.status ?? ''),
+          output: preview,
+        });
+      } else if (type === 'file') {
+        parts.push({ kind: 'system', text: '📎 tool result kèm ảnh / file' });
+      } else if (type === 'compaction') {
+        parts.push({ kind: 'system', text: '↻ compact context' });
+      }
+    }
+    // step-finish mang context-size của request
+    let contextTokens: number | undefined;
+    for (const pd of partsBy.get(m.id as string) ?? []) {
+      const d = pd as Record<string, unknown>;
+      if (d.type === 'step-finish') {
+        const tk = (d.tokens ?? {}) as Record<string, unknown>;
+        if (typeof tk.total === 'number' && tk.total > 0) contextTokens = tk.total;
+      }
+    }
+
+    messages.push({
+      id: m.id as string,
+      role,
+      time: n(time.created) || null,
+      model: s(data?.modelId ?? null),
+      contextTokens,
+      seq: n(m.seq),
+      parts,
+    });
+  }
+
+  const oldest = rawMessages[0]?.seq;
+
+  return {
+    available: true,
+    // chỉ được "moreOlder" nếu tầng message còn nhiều hơn maxLoad phía trước
+    moreOlder: rawMessages.length >= maxLoad,
+    oldestSeq: typeof oldest === 'number' ? oldest : null,
+    messages,
   };
 }

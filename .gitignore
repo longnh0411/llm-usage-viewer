@@ -6,3 +6,4 @@ out/
 next-env.d.ts
 data/
 windows-tray/server.log
+gui-test-screenshots/

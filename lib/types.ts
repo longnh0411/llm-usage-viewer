@@ -112,6 +112,69 @@ export interface SessionDetail {
   agentsTotals: Usage;
 }
 
+/* ---------- feed realtime (chỉ nguồn live) ---------- */
+
+/** 1 ô 1 giây cho chart token/s 60 giây gần nhất */
+export interface LiveBucket {
+  /** giây epoch (second, floor của ms) */
+  sec: number;
+  /** input mới (input − cache_read) hoàn tất trong giây đó */
+  fresh: number;
+  /** output + reasoning hoàn tất trong giây đó */
+  gen: number;
+  req: number;
+}
+
+export interface LiveLatest {
+  modelId: string | null;
+  completedAt: number;
+  durationMs: number | null;
+  ttftMs: number | null;
+  /** (output + reasoning) * 1000 / max(duration_ms, 1) — tốc độ sinh thật của request */
+  genTokS: number | null;
+  outTokens: number;
+}
+
+export interface LiveFeed {
+  live: boolean;
+  reason?: string;
+  /** có request đang chạy (started_at mới hơn completed_at cuối) */
+  running: boolean;
+  totals: Usage;
+  /** windowSec ô 1 giây, cũ → mới, ô trống = 0 */
+  buckets: LiveBucket[];
+  latest: LiveLatest | null;
+}
+
+/* ---------- context (transcript) của phiên — chỉ nguồn live ---------- */
+
+export type ContextPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'reasoning'; text: string }
+  | { kind: 'tool'; toolName: string; status: string; output?: string }
+  | { kind: 'system'; text: string };
+
+export interface ContextMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  time: number | null;
+  model?: string | null;
+  /** context size của step (từ part 'step-finish'.tokens.total) */
+  contextTokens?: number;
+  seq: number;
+  parts: ContextPart[];
+}
+
+export interface SessionContext {
+  available: boolean;
+  reason?: string;
+  /** còn message cũ hơn phía trước */
+  moreOlder: boolean;
+  /** sequence của message cũ nhất đã trả — dùng làm cursor load-more */
+  oldestSeq: number | null;
+  messages: ContextMessage[];
+}
+
 export interface SourceInfoDto {
   id: string;
   kind: 'live' | 'snapshot' | 'claude';
