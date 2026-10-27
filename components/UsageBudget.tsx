@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Gauge, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { fmtTokens } from '@/lib/format';
-import type { UsageLimitStatus } from '@/lib/types-limits';
+import type { LimitPeriod, UsageLimitBudget } from '@/lib/types-limits';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 
-interface LimitsResp {
-  limits: UsageLimitStatus[];
+interface BudgetsResp {
+  limits: UsageLimitBudget[];
   providers: { provider: string; req: number }[];
   error?: string;
 }
@@ -19,27 +19,34 @@ const PRESETS = [
   { provider: 'Hyper Champ', pattern: 'hyperchamp' },
 ];
 
-const PERIOD_LABELS: Record<string, string> = { day: 'ngày', week: 'tuần', month: 'tháng' };
+const PERIOD_LABELS: Record<string, string> = {
+  '5h': '5 giờ',
+  day: 'ngày',
+  week: 'tuần',
+  month: 'tháng',
+};
 
 interface FormState {
   id: string;
   provider: string;
   pattern: string;
-  period: string;
+  period: LimitPeriod;
   /** giới hạn nhập theo triệu token */
   millions: string;
 }
 
-const emptyForm = (): FormState => ({ id: '', provider: '', pattern: '', period: 'day', millions: '' });
+const emptyForm = (): FormState => ({ id: '', provider: '', pattern: '', period: '5h', millions: '' });
 
-const barColor = (pct: number): string =>
-  pct >= 100 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500';
+/** 3 mốc màu đường dùng: 0–60% xanh lá, 60–80% vàng, >80% đỏ lè (≥100 đậm hơn) */
+function budgetTone(pct: number): { bar: string; text: string } {
+  if (pct <= 60) return { bar: 'bg-emerald-500', text: 'text-accent-emerald' };
+  if (pct <= 80) return { bar: 'bg-amber-500', text: 'text-accent-amber' };
+  return { bar: 'bg-red-500', text: 'text-red-400' };
+}
 
-const barText = (pct: number): string =>
-  pct >= 100 ? 'text-red-400' : pct >= 70 ? 'text-accent-amber' : 'text-accent-emerald';
-
-export function UsageLimits({ nonce }: { nonce?: number }) {
-  const [data, setData] = useState<LimitsResp | null>(null);
+/** Widget ngân sách token/credit theo provider — cửa sổ 5 giờ + tuần (thay section Limit usage cũ). */
+export function UsageBudget({ nonce }: { nonce?: number }) {
+  const [data, setData] = useState<BudgetsResp | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -48,7 +55,7 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
   const load = useCallback(async () => {
     try {
       const r = await fetch('/api/limits');
-      const d = (await r.json()) as LimitsResp;
+      const d = (await r.json()) as BudgetsResp;
       setData(d);
       setError(d.error ?? null);
     } catch (e) {
@@ -65,8 +72,14 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
     setFormOpen(true);
   };
 
-  const openEdit = (l: UsageLimitStatus): void => {
-    setForm({ id: l.id, provider: l.provider, pattern: l.pattern, period: l.period, millions: String(l.limitTokens / 1_000_000) });
+  const openEdit = (l: UsageLimitBudget): void => {
+    setForm({
+      id: l.id,
+      provider: l.provider,
+      pattern: l.pattern,
+      period: l.period,
+      millions: String(l.limitTokens / 1_000_000),
+    });
     setFormOpen(true);
   };
 
@@ -89,7 +102,7 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
           limitTokens: Math.round(millions * 1_000_000),
         }),
       });
-      const d = (await r.json()) as LimitsResp;
+      const d = (await r.json()) as BudgetsResp;
       if (!r.ok) {
         setError(d.error ?? 'Không lưu được giới hạn');
         return;
@@ -101,11 +114,11 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
     }
   };
 
-  const remove = async (l: UsageLimitStatus): Promise<void> => {
+  const remove = async (l: UsageLimitBudget): Promise<void> => {
     if (!window.confirm(`Xoá giới hạn "${l.provider}"?`)) return;
     try {
       const r = await fetch(`/api/limits?id=${encodeURIComponent(l.id)}`, { method: 'DELETE' });
-      if (r.ok) setData((await r.json()) as LimitsResp);
+      if (r.ok) setData((await r.json()) as BudgetsResp);
     } catch {
       /* bỏ qua lỗi xoá */
     }
@@ -117,24 +130,24 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
   return (
     <section
       className="glass rounded-2xl p-5"
-      data-purpose="usage-limits"
+      data-purpose="usage-budget"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-obsidian-border/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-1 border-b border-obsidian-border/80">
         <div className="flex items-center gap-2.5">
           <span className="p-1.5 rounded-lg bg-violet-950/60 border border-violet-800/40 text-accent-violetbright">
             <Gauge className="w-4 h-4" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-obsidian-text tracking-wide">Limit usage</h2>
+            <h2 className="text-sm font-bold text-obsidian-text tracking-wide">Token / credit theo provider</h2>
             <p className="text-xs text-obsidian-muted">
-              Ngân sách token theo provider — đo từ DB sống của máy này
+              Lượng token đã dùng và còn lại theo cửa sổ 5 giờ &amp; tuần — đo từ DB sống của máy này
             </p>
           </div>
         </div>
         {!formOpen ? (
           <button
             onClick={openAdd}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-950/60 hover:bg-violet-900 border border-violet-800/40 text-xs text-accent-violetbright transition-colors"
+            className="glass-thin inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-accent-violetbright transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm giới hạn</span>
@@ -176,25 +189,26 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
                 value={form.pattern}
                 onChange={(e) => setForm((f) => ({ ...f, pattern: e.target.value }))}
                 placeholder="vd: ollama, claude, glm…"
-                list="limit-pattern-hints"
+                list="budget-pattern-hints"
                 className="w-full bg-obsidian-900 border border-obsidian-border focus:border-accent-violet rounded-lg px-2.5 py-1.5 text-xs font-mono text-obsidian-text outline-none"
               />
-              <datalist id="limit-pattern-hints">
+              <datalist id="budget-pattern-hints">
                 {providers.map((p) => (
                   <option key={p.provider} value={p.provider} />
                 ))}
               </datalist>
             </label>
             <label className="block">
-              <span className="text-[11px] text-obsidian-muted block mb-1">Kỳ đo</span>
+              <span className="text-[11px] text-obsidian-muted block mb-1">Cửa sổ</span>
               <select
                 value={form.period}
-                onChange={(e) => setForm((f) => ({ ...f, period: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, period: e.target.value as LimitPeriod }))}
                 className="w-full bg-obsidian-900 border border-obsidian-border focus:border-accent-violet rounded-lg px-2.5 py-1.5 text-xs text-obsidian-text outline-none cursor-pointer"
               >
-                <option value="day">Theo ngày</option>
-                <option value="week">Theo tuần (7 ngày)</option>
-                <option value="month">Theo tháng (30 ngày)</option>
+                <option value="5h">Session 5 giờ (cuộn)</option>
+                <option value="week">Session tuần (7 ngày)</option>
+                <option value="day">Ngày (00:00 hôm nay)</option>
+                <option value="month">Tháng (30 ngày)</option>
               </select>
             </label>
             <label className="block">
@@ -233,58 +247,67 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
         <SkeletonBlock className="mt-4 h-20 w-full" />
       ) : limits.length === 0 && !formOpen ? (
         <p className="mt-4 py-6 text-center text-sm text-obsidian-muted">
-          Chưa có giới hạn nào — thêm để theo dõi ngân sách token theo provider.
+          Chưa có giới hạn nào — thêm để theo dõi token/credit còn lại theo provider (session 5 giờ, tuần…).
         </p>
       ) : (
         <div className="mt-4 space-y-2.5">
-          {limits.map((l) => (
-            <div
-              key={l.id}
-              className="flex flex-col lg:flex-row lg:items-center gap-3 bg-obsidian-950/60 border border-obsidian-border rounded-lg px-3.5 py-3"
-            >
-              <div className="min-w-[180px] shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-obsidian-text">{l.provider}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-800 text-obsidian-muted border border-obsidian-border">
-                    {PERIOD_LABELS[l.period] ?? l.period}
+          {limits.map((l) => {
+            const tone = budgetTone(l.pct);
+            return (
+              <div
+                key={l.id}
+                className="flex flex-col lg:flex-row lg:items-center gap-3 glass-thin rounded-xl px-3.5 py-3"
+              >
+                <div className="min-w-[190px] shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-obsidian-text">{l.provider}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-800 text-obsidian-muted border border-obsidian-border">
+                      {PERIOD_LABELS[l.period] ?? l.period}
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-obsidian-muted mt-0.5 truncate" title={l.pattern}>
+                    khớp “{l.pattern}”
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <div className="h-2.5 rounded-full bg-obsidian-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${tone.bar}`}
+                      style={{ width: `${Math.min(100, Math.max(l.pct > 0 ? 2 : 0, l.pct))}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="text-xs font-mono whitespace-nowrap lg:text-right shrink-0">
+                  <span className={tone.text}>{fmtTokens(l.usedTokens)}</span>
+                  <span className="text-obsidian-muted">
+                    {' '}/ {fmtTokens(l.limitTokens)} · {l.pct}%
+                  </span>
+                  <span
+                    className={`block lg:mt-0.5 ${l.remainingTokens > 0 ? 'text-accent-emerald' : 'text-red-400'}`}
+                    title="còn lại trong cửa sổ này"
+                  >
+                    còn {fmtTokens(l.remainingTokens)}
                   </span>
                 </div>
-                <div className="text-[10px] font-mono text-obsidian-muted mt-0.5 truncate" title={l.pattern}>
-                  khớp “{l.pattern}”
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => openEdit(l)}
+                    title="Sửa giới hạn"
+                    className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => void remove(l)}
+                    title="Xoá giới hạn"
+                    className="p-1.5 rounded-lg text-obsidian-muted hover:text-red-400 hover:bg-red-950/40 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="flex-1">
-                <div className="h-2.5 rounded-full bg-obsidian-800 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all ${barColor(l.pct)}`}
-                    style={{ width: `${Math.min(100, Math.max(l.pct > 0 ? 2 : 0, l.pct))}%` }}
-                  />
-                </div>
-              </div>
-              <div className="text-xs font-mono whitespace-nowrap lg:text-right shrink-0">
-                <span className={barText(l.pct)}>{fmtTokens(l.usedTokens)}</span>
-                <span className="text-obsidian-muted">
-                  {' '}/ {fmtTokens(l.limitTokens)} · {l.pct}%
-                </span>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => openEdit(l)}
-                  title="Sửa giới hạn"
-                  className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => void remove(l)}
-                  title="Xoá giới hạn"
-                  className="p-1.5 rounded-lg text-obsidian-muted hover:text-red-400 hover:bg-red-950/40 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

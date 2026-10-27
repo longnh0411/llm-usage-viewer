@@ -23,7 +23,8 @@ import {
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
 import { DailyChart, keyVi } from '@/components/DailyChart';
-import { UsageLimits } from '@/components/UsageLimits';
+import { UsageBudget } from '@/components/UsageBudget';
+import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SessionDrawer } from '@/components/SessionDrawer';
 import type { DailyTotals } from '@/components/DailyChart';
@@ -223,25 +224,6 @@ export default function DashboardPage() {
               <span className="font-mono text-emerald-400 text-[11px] tracking-wide">LIVE SYNC</span>
             </div>
 
-            {/* DB selector */}
-            <div className="glass-thin relative inline-flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs font-medium text-obsidian-text transition-colors">
-              <Database className="w-3.5 h-3.5 text-accent-cyan" />
-              <select
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                className="font-mono text-xs bg-transparent appearance-none pr-4 text-obsidian-text outline-none cursor-pointer"
-              >
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-obsidian-900">
-                    {s.label}
-                    {s.kind === 'live' ? ' (DB sống)' : s.kind === 'claude' ? ' (jsonl)' : ' (snapshot)'} ·{' '}
-                    {fmtSourceBytes(s.sizeBytes)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-obsidian-muted pointer-events-none absolute right-2" />
-            </div>
-
             <button
               onClick={refresh}
               title="Làm mới dữ liệu"
@@ -266,7 +248,13 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1720px] w-full mx-auto p-4 lg:p-8 space-y-6">
+      <div className="max-w-[1840px] w-full mx-auto flex flex-col lg:flex-row items-start gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6 grow">
+        {/* SIDEBAR TRÁI: provider cards */}
+        <div className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
+          <ProviderNav sources={sources} source={source} onSelect={setSource} className="hidden lg:block" />
+          <ProviderNav sources={sources} source={source} onSelect={setSource} variant="top" className="lg:hidden" />
+        </div>
+        <main className="flex-1 min-w-0 space-y-6 lg:pt-0">
         {/* ===================== FILTER BAR ===================== */}
         <section className="glass flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 p-2.5 rounded-2xl">
           <div className="flex items-center overflow-x-auto gap-1 bg-obsidian-950/70 p-1 rounded-full border border-obsidian-border/60">
@@ -364,7 +352,7 @@ export default function DashboardPage() {
             </section>
 
             {/* ===================== LIMIT USAGE ===================== */}
-            <UsageLimits nonce={nonce} />
+            <UsageBudget nonce={nonce} />
 
             {/* ===================== CHART ===================== */}
             <DailyChart source={source} win={win} onTotals={setTotals} nonce={nonce} />
@@ -467,6 +455,7 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+      </div>
 
       {/* ===================== FOOTER ===================== */}
       <footer className="glass-thin mt-auto px-4 lg:px-8 py-4 text-xs font-mono text-obsidian-muted">

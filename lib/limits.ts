@@ -10,7 +10,7 @@ import type { LimitPeriod, UsageLimit } from './types-limits';
  */
 
 const LIMITS_FILE = path.join(process.cwd(), 'data', 'usage-limits.json');
-const PERIODS: LimitPeriod[] = ['day', 'week', 'month'];
+const PERIODS: LimitPeriod[] = ['5h', 'day', 'week', 'month'];
 
 export function isValidPeriod(p: unknown): p is LimitPeriod {
   return typeof p === 'string' && (PERIODS as string[]).includes(p);
@@ -68,8 +68,9 @@ function midnightLocal(tz: string): number {
   }
 }
 
-/** Mốc bắt đầu kỳ đo: day = 00:00 hôm nay; week = 7 ngày (hôm nay trừ 6); month = 30 ngày (trừ 29). */
+/** Mốc bắt đầu kỳ đo: 5h = cuộn 5 giờ gần nhất; day = 00:00 hôm nay; week = 7 ngày (trừ 6); month = 30 ngày (trừ 29). */
 export function periodStartTs(period: LimitPeriod, tz: string): number {
+  if (period === '5h') return Date.now() - 5 * 3_600_000;
   const midnight = midnightLocal(tz);
   const daysBack = period === 'day' ? 0 : period === 'week' ? 6 : 29;
   return midnight - daysBack * 86_400_000;

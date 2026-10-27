@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_TZ = 'Asia/Ho_Chi_Minh';
 
 interface StatusResp {
-  limits: Array<UsageLimit & { usedTokens: number; pct: number }>;
+  limits: Array<UsageLimit & { usedTokens: number; pct: number; remainingTokens: number }>;
   providers: { provider: string; req: number }[];
   error?: string;
 }
@@ -26,7 +26,7 @@ function status(): StatusResp {
   const out = limits.map((l) => {
     const usedTokens = db ? usageForLimit(db, l, DEFAULT_TZ) : 0;
     const pct = l.limitTokens > 0 ? Math.round((usedTokens / l.limitTokens) * 1000) / 10 : 0;
-    return { ...l, usedTokens, pct };
+    return { ...l, usedTokens, pct, remainingTokens: Math.max(0, l.limitTokens - usedTokens) };
   });
   return { limits: out, providers: db ? distinctProviders(db) : [] };
 }

@@ -1,6 +1,6 @@
 /** Kiểu dùng chung cho Limit usage (client-safe — không import module server). */
 
-export type LimitPeriod = 'day' | 'week' | 'month';
+export type LimitPeriod = '5h' | 'day' | 'week' | 'month';
 
 export interface UsageLimit {
   id: string;
@@ -17,4 +17,10 @@ export interface UsageLimitStatus extends UsageLimit {
   usedTokens: number;
   /** % đã dùng, làm tròn 1 chữ số */
   pct: number;
+}
+
+/** Trạng thái cho UI mới: đã dùng + còn lại trong kỳ. */
+export interface UsageLimitBudget extends UsageLimitStatus {
+  /** max(0, limit − used) */
+  remainingTokens: number;
 }
