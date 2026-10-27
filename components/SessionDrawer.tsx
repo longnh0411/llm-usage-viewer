@@ -127,18 +127,18 @@ export function SessionDrawer({
       />
       {/* panel */}
       <aside
-        className={`absolute inset-y-0 right-0 w-full sm:w-[min(40vw,640px)] min-w-0 max-w-full sm:min-w-[400px] bg-obsidian-900 border-l border-obsidian-border shadow-2xl flex flex-col transition-transform duration-300 ${
+        className={`absolute inset-y-0 right-0 w-full sm:w-[min(40vw,640px)] min-w-0 max-w-full sm:min-w-[400px] glass-strong flex flex-col transition-transform duration-300 ${
           visible && !closing ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         {/* header */}
-        <div className="shrink-0 border-b border-obsidian-border bg-obsidian-900 px-4 py-3 flex items-start justify-between gap-3">
+        <div className="shrink-0 border-b border-obsidian-border/60 bg-white/[0.03] px-4 py-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
             {canBack ? (
               <button
                 onClick={onBack}
                 title="Về phiên trước đó"
-                className="p-1.5 rounded-lg border border-obsidian-border bg-obsidian-850 text-obsidian-muted hover:text-obsidian-text transition-colors shrink-0"
+                className="glass-thin rounded-full p-1.5 text-obsidian-muted hover:bg-white/10 hover:text-obsidian-text transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -203,7 +203,7 @@ export function SessionDrawer({
               {sourceKind === 'live' ? (
                 <LiveTokens sessionId={openId} source={source} />
               ) : (
-                <div className="rounded-xl border border-obsidian-border bg-obsidian-950/60 px-4 py-3 text-xs text-obsidian-muted">
+                <div className="glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
                   Token realtime chỉ chạy với nguồn live — nguồn này là bản {sourceKind === 'snapshot' ? 'snapshot (cập nhật 10 phút/lần)' : 'cache jsonl'}.
                 </div>
               )}
@@ -212,7 +212,7 @@ export function SessionDrawer({
               <SessionContext sessionId={openId} source={source} />
 
               {/* totals */}
-              <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4">
+              <section className="glass-thin rounded-2xl p-4">
                 <h3 className="text-sm font-bold text-obsidian-text tracking-wide mb-3">Tổng token phiên</h3>
                 <div className="grid grid-cols-3 gap-2">
                   <DrawerMetric
@@ -232,7 +232,7 @@ export function SessionDrawer({
               {detail.models.length > 0 ? <ModelsTable detail={detail} /> : null}
 
               {detail.agents.length > 0 ? (
-                <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4">
+                <section className="glass-thin rounded-2xl p-4">
                   <div className="flex items-baseline justify-between mb-2">
                     <h3 className="text-sm font-bold text-obsidian-text tracking-wide">
                       🤝 Agents (task con) — {fmtInt(detail.agents.length)}
@@ -310,7 +310,7 @@ const tdRight = 'px-1.5 py-1 text-right font-mono tabular-nums';
 function ModelsTable({ detail }: { detail: SessionDetail }) {
   const totalFresh = detail.models.reduce((a, m) => a + m.freshIn, 0);
   return (
-    <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4">
+    <section className="glass-thin rounded-2xl p-4">
       <h3 className="text-sm font-bold text-obsidian-text tracking-wide mb-2">
         🧠 Token theo model — {fmtInt(detail.models.length)} model
       </h3>
@@ -359,7 +359,7 @@ function ModelsTable({ detail }: { detail: SessionDetail }) {
 function ToolsTable({ detail }: { detail: SessionDetail }) {
   const has = detail.tools.length > 0 || detail.noTool.freshIn + detail.noTool.cacheRead + detail.noTool.output > 0;
   return (
-    <details className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4 group/tool">
+    <details className="glass-thin rounded-2xl p-4 group/tool">
       <summary className="cursor-pointer list-none flex items-center justify-between">
         <h3 className="text-sm font-bold text-obsidian-text tracking-wide">🔧 Token theo tool — {fmtInt(detail.tools.length)} loại</h3>
         <span className="text-obsidian-muted text-xs group-open/tool:hidden">mở ▾</span>
@@ -424,7 +424,7 @@ function TurnsTable({ turns }: { turns: SessionDetail['turns'] }) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? turns : turns.slice(-100);
   return (
-    <details className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4 group/turns">
+    <details className="glass-thin rounded-2xl p-4 group/turns">
       <summary className="cursor-pointer list-none flex items-center justify-between">
         <h3 className="text-sm font-bold text-obsidian-text tracking-wide">
           ⏱ Turns — {fmtInt(turns.length)} lượt tương tác

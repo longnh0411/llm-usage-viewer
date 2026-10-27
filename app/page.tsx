@@ -184,9 +184,9 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-grid-pattern">
+    <div className="min-h-screen flex flex-col aurora-bg">
       {/* ===================== HEADER ===================== */}
-      <header className="border-b border-obsidian-border bg-obsidian-900/90 backdrop-blur-md sticky top-0 z-40 px-4 lg:px-8 py-3.5">
+      <header className="glass-strong sticky top-0 z-40 px-4 lg:px-8 py-3.5">
         <div className="max-w-[1720px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-violet-600 via-indigo-600 to-purple-800 p-0.5 shadow-[0_0_25px_-4px_rgba(139,92,246,0.35)] flex items-center justify-center shrink-0">
@@ -215,7 +215,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-border text-xs text-obsidian-muted">
+            <div className="glass-thin flex items-center gap-2 px-2.5 py-1.5 rounded-full text-xs text-obsidian-muted">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -224,7 +224,7 @@ export default function DashboardPage() {
             </div>
 
             {/* DB selector */}
-            <div className="relative inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-border text-xs font-medium text-obsidian-text transition-colors">
+            <div className="glass-thin relative inline-flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs font-medium text-obsidian-text transition-colors">
               <Database className="w-3.5 h-3.5 text-accent-cyan" />
               <select
                 value={source}
@@ -245,14 +245,14 @@ export default function DashboardPage() {
             <button
               onClick={refresh}
               title="Làm mới dữ liệu"
-              className="p-2 rounded-lg bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-border text-obsidian-muted hover:text-obsidian-text transition-colors"
+              className="glass-thin rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
 
             <button
               onClick={exportJson}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-border text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
+              className="glass-thin inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-obsidian-muted" />
               <span>Xuất JSON</span>
@@ -268,13 +268,13 @@ export default function DashboardPage() {
 
       <main className="flex-1 max-w-[1720px] w-full mx-auto p-4 lg:p-8 space-y-6">
         {/* ===================== FILTER BAR ===================== */}
-        <section className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-obsidian-900/60 p-2.5 rounded-xl border border-obsidian-border">
-          <div className="flex items-center overflow-x-auto gap-1 bg-obsidian-950 p-1 rounded-lg border border-obsidian-border/80">
+        <section className="glass flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 p-2.5 rounded-2xl">
+          <div className="flex items-center overflow-x-auto gap-1 bg-obsidian-950/70 p-1 rounded-full border border-obsidian-border/60">
             {WINDOWS.map((w) => (
               <button
                 key={w.id}
                 onClick={() => setWin(w.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${
+                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 ${
                   win === w.id
                     ? 'bg-accent-violet text-white shadow-sm'
                     : 'text-obsidian-muted hover:text-obsidian-text'
@@ -287,7 +287,7 @@ export default function DashboardPage() {
           </div>
 
           {totals?.range?.from ? (
-            <div className="flex items-center gap-1.5 bg-obsidian-950/80 px-2.5 py-1 rounded-lg border border-obsidian-border text-xs text-obsidian-muted font-mono">
+            <div className="glass-thin flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs text-obsidian-muted font-mono">
               <Calendar className="w-3.5 h-3.5 text-accent-violetbright" />
               <span className="text-obsidian-text font-medium">{keyVi(totals.range.from)}</span>
               <span className="text-obsidian-muted">→</span>
@@ -386,13 +386,13 @@ export default function DashboardPage() {
                       value={q}
                       onChange={(e) => setQ(e.target.value)}
                       placeholder="Tìm theo tiêu đề hoặc thư mục dự án..."
-                      className="w-full bg-obsidian-900 border border-obsidian-border focus:border-accent-violet focus:ring-1 focus:ring-accent-violet text-xs rounded-lg pl-9 pr-14 py-2 text-obsidian-text placeholder-obsidian-muted transition-all"
+                      className="glass-thin w-full focus:border-accent-violet focus:ring-1 focus:ring-accent-violet text-xs rounded-full pl-9 pr-14 py-2 text-obsidian-text placeholder-obsidian-muted transition-all"
                     />
                     <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono bg-obsidian-800 text-obsidian-muted px-1.5 py-0.5 rounded border border-obsidian-border">
                       ⌘K
                     </kbd>
                   </div>
-                  <div className="text-xs font-mono text-obsidian-muted flex items-center gap-1.5 bg-obsidian-900 px-3 py-2 rounded-lg border border-obsidian-border shrink-0 whitespace-nowrap">
+                  <div className="glass-thin text-xs font-mono text-obsidian-muted flex items-center gap-1.5 px-3 py-2 rounded-full shrink-0 whitespace-nowrap">
                     <span className="text-obsidian-text font-medium">{fmtInt(sessions.length)}</span>
                     <span>phiên</span>
                     <span>·</span>
@@ -469,7 +469,7 @@ export default function DashboardPage() {
       </main>
 
       {/* ===================== FOOTER ===================== */}
-      <footer className="mt-auto border-t border-obsidian-border bg-obsidian-900/60 px-4 lg:px-8 py-4 text-xs font-mono text-obsidian-muted">
+      <footer className="glass-thin mt-auto px-4 lg:px-8 py-4 text-xs font-mono text-obsidian-muted">
         <div className="max-w-[1720px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
@@ -548,7 +548,7 @@ function KpiCard({
 }) {
   const a = KPI_ACCENTS[accent] ?? KPI_ACCENTS.plain;
   return (
-    <div className="bg-obsidian-900/90 rounded-xl p-4 border border-obsidian-border relative overflow-hidden group hover:border-obsidian-700 transition-all">
+    <div className="glass glass-hover rounded-2xl p-4 relative overflow-hidden group transition-all">
       <div className={`absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r ${a.line}`} />
       <div className="flex items-center justify-between text-obsidian-muted mb-2">
         <span className="text-xs font-medium tracking-wide uppercase">{label}</span>
@@ -591,7 +591,7 @@ function SessionCard({
     <article
       onClick={onOpen}
       title="Mở chi tiết phiên (panel bên phải)"
-      className="bg-obsidian-900/90 hover:bg-obsidian-850/90 border border-obsidian-border hover:border-obsidian-700 rounded-xl p-4 transition-all duration-200 cursor-pointer"
+      className="glass glass-hover rounded-2xl p-4 transition-all duration-200 cursor-pointer"
     >
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-2 min-w-0 flex-1">

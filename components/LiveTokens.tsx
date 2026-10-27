@@ -79,7 +79,7 @@ export function LiveTokens({ sessionId, source }: Props) {
 
   if (feed === null) {
     return (
-      <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4">
+      <section className="glass-thin rounded-2xl p-4">
         <SkeletonBlock className="h-28 w-full" />
       </section>
     );
@@ -87,7 +87,7 @@ export function LiveTokens({ sessionId, source }: Props) {
 
   if (!feed.live) {
     return (
-      <section className="flex items-center gap-2 rounded-xl border border-obsidian-border bg-obsidian-950/60 px-4 py-3 text-xs text-obsidian-muted">
+      <section className="flex items-center gap-2 glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
         <Gauge className="w-4 h-4 shrink-0" />
         <span>
           Token realtime chỉ chạy với nguồn live (DB máy này, ghi theo giây){feed.reason ? ` — ${feed.reason.trim()}` : ''}
@@ -101,7 +101,7 @@ export function LiveTokens({ sessionId, source }: Props) {
   const running = !!feed.running || (latest ? Date.now() - latest.completedAt < 10_000 : false);
 
   return (
-    <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4" data-purpose="live-tokens">
+    <section className="glass-thin rounded-2xl p-4" data-purpose="live-tokens">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">

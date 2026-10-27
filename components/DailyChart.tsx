@@ -163,7 +163,7 @@ export function DailyChart({ source, win, nonce, onTotals }: Props) {
 
   return (
     <section
-      className="bg-obsidian-900/80 rounded-xl border border-obsidian-border p-5"
+      className="glass rounded-2xl p-5"
       data-purpose="token-daily-chart"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-obsidian-border/80">

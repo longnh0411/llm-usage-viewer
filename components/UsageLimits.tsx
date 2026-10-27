@@ -116,7 +116,7 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
 
   return (
     <section
-      className="bg-obsidian-900/80 rounded-xl border border-obsidian-border p-5"
+      className="glass rounded-2xl p-5"
       data-purpose="usage-limits"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-obsidian-border/80">
@@ -147,7 +147,7 @@ export function UsageLimits({ nonce }: { nonce?: number }) {
       ) : null}
 
       {formOpen ? (
-        <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-4 space-y-3">
+        <div className="glass-thin mt-4 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] text-obsidian-muted mr-1">Preset:</span>
             {PRESETS.map((p) => (

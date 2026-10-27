@@ -4,7 +4,7 @@
 export function SkeletonBlock({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`inline-block motion-safe:animate-pulse rounded-md bg-zinc-200/80 dark:bg-zinc-800/80 ${className}`}
+      className={`inline-block motion-safe:animate-pulse rounded-md bg-obsidian-750/80 ${className}`}
     />
   );
 }

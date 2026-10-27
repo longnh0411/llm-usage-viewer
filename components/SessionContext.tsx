@@ -86,7 +86,7 @@ export function SessionContext({ sessionId, source }: Props) {
 
   if (loading || data === null) {
     return (
-      <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4">
+      <section className="glass-thin rounded-2xl p-4">
         <SkeletonBlock className="h-28 w-full" />
       </section>
     );
@@ -94,7 +94,7 @@ export function SessionContext({ sessionId, source }: Props) {
 
   if (!data.available) {
     return (
-      <section className="flex items-center gap-2 rounded-xl border border-obsidian-border bg-obsidian-950/60 px-4 py-3 text-xs text-obsidian-muted">
+      <section className="flex items-center gap-2 glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
         <History className="w-4 h-4 shrink-0" />
         <span>{data.reason ?? data.error ?? 'Context không xem được với nguồn này.'}</span>
       </section>
@@ -104,7 +104,7 @@ export function SessionContext({ sessionId, source }: Props) {
   const messages = data.messages ?? [];
 
   return (
-    <section className="rounded-xl border border-obsidian-border bg-obsidian-950/60 p-4" data-purpose="session-context">
+    <section className="glass-thin rounded-2xl p-4" data-purpose="session-context">
       <button
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between gap-2 mb-3 text-left"
