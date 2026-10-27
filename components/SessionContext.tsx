@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { History, ScrollText } from 'lucide-react';
-import type { ContextMessage, SessionContext } from '@/lib/types';
+import { Gauge, History, ScrollText } from 'lucide-react';
+import type { ContextMessage, ContextWindowInfo, SessionContext } from '@/lib/types';
 import { fmtInt, fmtDateTime, fmtTokens } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 
@@ -17,7 +17,43 @@ interface ContextResp {
   moreOlder?: boolean;
   oldestSeq?: number | null;
   messages?: ContextMessage[];
+  window?: ContextWindowInfo | null;
   error?: string;
+}
+
+/** 3 mốc màu theo y/c: 0–60% xanh lá, 60–80% vàng, >80% đỏ lè */
+function windowTone(pct: number): { bar: string; text: string } {
+  if (pct <= 60) return { bar: 'bg-emerald-500', text: 'text-accent-emerald' };
+  if (pct <= 80) return { bar: 'bg-amber-500', text: 'text-accent-amber' };
+  return { bar: 'bg-red-500', text: 'text-red-400' };
+}
+
+function ContextWindowBar({ window: w }: { window: ContextWindowInfo }) {
+  const tone = windowTone(w.pct);
+  return (
+    <div
+      className="mb-3"
+      title={`Context thực gửi đi hôm trước nhất vs ${fmtTokens(w.limit)} — catalog ZCode (${w.modelId ?? '—'})`}
+    >
+      <div className="flex items-center justify-between gap-2 text-[11px] font-mono mb-1">
+        <span className="flex items-center gap-1 text-obsidian-muted min-w-0">
+          <Gauge className="w-3.5 h-3.5 shrink-0" />
+          <span>Context window</span>
+          <span className="text-obsidian-700">·</span>
+          <span className="truncate text-obsidian-text max-w-[150px]">{w.modelId ?? '—'}</span>
+        </span>
+        <span className={`${tone.text} whitespace-nowrap`}>
+          {fmtTokens(w.used)} / {fmtTokens(w.limit)} · {w.pct}%{w.pct > 100 ? ' (quá limit)' : ''}
+        </span>
+      </div>
+      <div className="h-2.5 rounded-full bg-obsidian-800 overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all ${tone.bar}`}
+          style={{ width: `${Math.min(100, Math.max(2, w.pct))}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 const TOOL_TONE: Record<string, string> = {
@@ -76,6 +112,7 @@ export function SessionContext({ sessionId, source }: Props) {
           moreOlder: d.moreOlder,
           oldestSeq: d.oldestSeq ?? prev?.oldestSeq,
           messages: [...(d.messages ?? []), ...(prev?.messages ?? [])],
+          window: d.window ?? prev?.window ?? null,
         }));
       })
       .catch(() => {/* bỏ qua, nút còn nguyên */})
@@ -94,9 +131,12 @@ export function SessionContext({ sessionId, source }: Props) {
 
   if (!data.available) {
     return (
-      <section className="flex items-center gap-2 glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
-        <History className="w-4 h-4 shrink-0" />
-        <span>{data.reason ?? data.error ?? 'Context không xem được với nguồn này.'}</span>
+      <section className="glass-thin rounded-2xl p-4" data-purpose="session-context">
+        {data.window ? <ContextWindowBar window={data.window} /> : null}
+        <div className="flex items-center gap-2 text-xs text-obsidian-muted">
+          <History className="w-4 h-4 shrink-0" />
+          <span>{data.reason ?? data.error ?? 'Context không xem được với nguồn này.'}</span>
+        </div>
       </section>
     );
   }
@@ -122,6 +162,8 @@ export function SessionContext({ sessionId, source }: Props) {
         </div>
         <span className="text-obsidian-muted text-xs">{open ? '▾' : '▸'}</span>
       </button>
+
+      {data.window ? <ContextWindowBar window={data.window} /> : null}
 
       {open ? (
         <div ref={scrollRef} className="max-h-[420px] overflow-y-auto space-y-2 pr-1">

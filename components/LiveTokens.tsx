@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, Gauge } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { LiveBucket, LiveFeed } from '@/lib/types';
+import type { LiveBucket, LiveFeed, Usage } from '@/lib/types';
 import { fmtInt, fmtMs, fmtTokens } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 
 interface Props {
   sessionId: string | null;
   source: string;
+  /** totals tĩnh từ /api/sessions/[id] — dùng cho nguồn non-live (không có feed 1s) */
+  fallbackTotals?: Usage | null;
 }
 
 interface PlotRow {
@@ -35,7 +37,7 @@ const timeOf = (sec: number): string =>
   new Date(sec * 1000).toLocaleTimeString('vi-VN', { hour12: false });
 
 /** Widget realtime: token hoàn tất theo giây (60s) + tốc độ request mới nhất. Poll 1s. */
-export function LiveTokens({ sessionId, source }: Props) {
+export function LiveTokens({ sessionId, source, fallbackTotals }: Props) {
   const [feed, setFeed] = useState<LiveResp | null>(null);
 
   useEffect(() => {
@@ -86,12 +88,28 @@ export function LiveTokens({ sessionId, source }: Props) {
   }
 
   if (!feed.live) {
+    const t = fallbackTotals;
     return (
-      <section className="flex items-center gap-2 glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
-        <Gauge className="w-4 h-4 shrink-0" />
-        <span>
-          Token realtime chỉ chạy với nguồn live (DB máy này, ghi theo giây){feed.reason ? ` — ${feed.reason.trim()}` : ''}
-        </span>
+      <section className="glass-thin rounded-2xl p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <span className="p-1.5 rounded-lg bg-obsidian-800/70 border border-obsidian-border/60 text-obsidian-muted">
+            <Gauge className="w-4 h-4" />
+          </span>
+          <div>
+            <h3 className="text-sm font-bold text-obsidian-text tracking-wide">Tổng token phiên</h3>
+            <p className="text-[11px] text-obsidian-muted">
+              {feed.reason?.trim() ? feed.reason.trim() : 'Nguồn này không có feed theo giây'}
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Mini label="In mới" tone="text-accent-emerald" value={fmtTokens(Math.max(0, (t?.inputTokens ?? 0) - (t?.cacheRead ?? 0)))} />
+          <Mini label="Cache" tone="text-accent-amber" value={fmtTokens(t?.cacheRead)} />
+          <Mini label="Output" tone="text-accent-cyan" value={fmtTokens(t?.outputTokens)} />
+          <Mini label="Thinking" tone="text-accent-violetbright" value={fmtTokens(t?.reasoningTokens)} />
+          <Mini label="Req" tone="text-obsidian-text" value={fmtInt(t?.reqCount)} />
+          <Mini label="Tool calls" tone="text-obsidian-text" value={fmtInt(t?.toolCalls)} />
+        </div>
       </section>
     );
   }

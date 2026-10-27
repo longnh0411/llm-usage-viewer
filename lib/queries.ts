@@ -1,9 +1,11 @@
 import type Database from 'better-sqlite3';
+import { contextWindowFor } from './context-window';
 import type { DailyRow } from './types-daily';
 import type {
   AgentRow,
   ContextMessage,
   ContextPart,
+  ContextWindowInfo,
   LiveBucket,
   LiveFeed,
   LiveLatest,
@@ -904,4 +906,35 @@ export function getSessionContext(
     oldestSeq: typeof oldest === 'number' ? oldest : null,
     messages,
   };
+}
+
+/** Context window của phiên: input_tokens request hoàn tất MỚI NHẤT / limit theo model catalog ZCode. */
+export function getSessionContextWindow(
+  db: Database.Database,
+  id: string,
+): ContextWindowInfo | null {
+  try {
+    const last = db
+      .prepare(
+        `SELECT input_tokens AS used, model_id AS modelId
+         FROM model_usage
+         WHERE session_id = ? AND input_tokens IS NOT NULL
+           AND completed_at IS NOT NULL
+         ORDER BY completed_at DESC LIMIT 1`,
+      )
+      .get(id) as Record<string, unknown> | undefined;
+    if (!last) return null;
+    const used = n(last.used);
+    if (used <= 0) return null;
+    const modelId = s(last.modelId);
+    const limit = contextWindowFor(modelId);
+    return {
+      used,
+      limit,
+      pct: Math.round((used / limit) * 100),
+      modelId,
+    };
+  } catch {
+    return null;
+  }
 }

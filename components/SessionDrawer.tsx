@@ -26,15 +26,6 @@ interface Props {
   canBack: boolean;
 }
 
-/** tách số + đơn vị gọn cho chip trong drawer hẹp */
-function fmtSplit(v: number): { num: string; unit: string } {
-  const av = Math.abs(v);
-  if (av >= 1_000_000_000) return { num: (v / 1_000_000_000).toFixed(2), unit: 'B' };
-  if (av >= 1_000_000) return { num: (v / 1_000_000).toFixed(1), unit: 'M' };
-  if (av >= 1_000) return { num: (v / 1_000).toFixed(v >= 10_000 ? 0 : 1), unit: 'K' };
-  return { num: String(v), unit: '' };
-}
-
 export function SessionDrawer({
   openId,
   source,
@@ -52,6 +43,21 @@ export function SessionDrawer({
   const [closing, setClosing] = useState(false); // slide-out rồi mới unmount
   const [copied, setCopied] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  /* khoá scroll nền khi drawer mở (bù bề rộng scrollbar để không giật layout) */
+  useEffect(() => {
+    if (!openId) return;
+    const body = document.body;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const prevOverflow = body.style.overflow;
+    const prevPadding = body.style.paddingRight;
+    body.style.overflow = 'hidden';
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    return () => {
+      body.style.overflow = prevOverflow;
+      body.style.paddingRight = prevPadding;
+    };
+  }, [openId]);
 
   /* mount → slide-in; openId đổi → reset fetch + scroll top */
   useEffect(() => {
@@ -200,36 +206,13 @@ export function SessionDrawer({
               </div>
 
               {/* realtime */}
-              {sourceKind === 'live' ? (
-                <LiveTokens sessionId={openId} source={source} />
-              ) : (
-                <div className="glass-thin rounded-2xl px-4 py-3 text-xs text-obsidian-muted">
-                  Token realtime chỉ chạy với nguồn live — nguồn này là bản {sourceKind === 'snapshot' ? 'snapshot (cập nhật 10 phút/lần)' : 'cache jsonl'}.
-                </div>
-              )}
+              {/* thống kê tổng — LiveTokens: live = poll 1s, non-live = tĩnh từ detail */}
+              <LiveTokens sessionId={openId} source={source} fallbackTotals={detail.totals} />
 
               {/* context */}
               <SessionContext sessionId={openId} source={source} />
 
-              {/* totals */}
-              <section className="glass-thin rounded-2xl p-4">
-                <h3 className="text-sm font-bold text-obsidian-text tracking-wide mb-3">Tổng token phiên</h3>
-                <div className="grid grid-cols-3 gap-2">
-                  <DrawerMetric
-                    label="In mới"
-                    tone="text-accent-emerald"
-                    value={fmtSplit(Math.max(0, detail.totals.inputTokens - detail.totals.cacheRead))}
-                    exact={fmtExact(Math.max(0, detail.totals.inputTokens - detail.totals.cacheRead))}
-                  />
-                  <DrawerMetric label="Cache" tone="text-accent-amber" value={fmtSplit(detail.totals.cacheRead)} exact={fmtExact(detail.totals.cacheRead)} />
-                  <DrawerMetric label="Output" tone="text-accent-cyan" value={fmtSplit(detail.totals.outputTokens)} exact={fmtExact(detail.totals.outputTokens)} />
-                  <DrawerMetric label="Thinking" tone="text-accent-violetbright" value={fmtSplit(detail.totals.reasoningTokens)} exact={fmtExact(detail.totals.reasoningTokens)} />
-                  <DrawerMetric label="Req" tone="text-obsidian-text" value={{ num: fmtInt(detail.totals.reqCount), unit: '' }} exact={`${fmtInt(detail.totals.reqCount)} request`} />
-                  <DrawerMetric label="Tool calls" tone="text-obsidian-text" value={{ num: fmtInt(detail.totals.toolCalls), unit: '' }} exact={`${fmtInt(detail.totals.toolCalls)} tool`} />
-                </div>
-              </section>
-
-              {detail.models.length > 0 ? <ModelsTable detail={detail} /> : null}
+{detail.models.length > 0 ? <ModelsTable detail={detail} /> : null}
 
               {detail.agents.length > 0 ? (
                 <section className="glass-thin rounded-2xl p-4">
@@ -276,28 +259,6 @@ export function SessionDrawer({
           )}
         </div>
       </aside>
-    </div>
-  );
-}
-
-function DrawerMetric({
-  label,
-  tone,
-  value,
-  exact,
-}: {
-  label: string;
-  tone: string;
-  value: { num: string; unit: string };
-  exact: string;
-}) {
-  return (
-    <div className="rounded-lg bg-obsidian-900/80 border border-obsidian-border/70 px-2.5 py-1.5" title={exact}>
-      <span className="text-[10px] text-obsidian-muted uppercase block tracking-wide">{label}</span>
-      <span className={`font-mono font-semibold text-sm ${tone}`}>
-        {value.num}
-        {value.unit ? <span className="text-[10px] font-normal"> {value.unit}</span> : null}
-      </span>
     </div>
   );
 }

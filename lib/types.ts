@@ -173,6 +173,18 @@ export interface SessionContext {
   /** sequence của message cũ nhất đã trả — dùng làm cursor load-more */
   oldestSeq: number | null;
   messages: ContextMessage[];
+  /** mức dùng context window của phiên (input request mới nhất / limit theo model) */
+  window?: ContextWindowInfo | null;
+}
+
+/** context dùng hiện tại của phiên so với context window (ước lượng limit theo model) */
+export interface ContextWindowInfo {
+  /** input_tokens của request hoàn tất MỚI NHẤT = context đang gửi đi */
+  used: number;
+  limit: number;
+  /** 0-100+ vốn làm tròn; >100 nghĩa là input vượt limit map */
+  pct: number;
+  modelId: string | null;
 }
 
 export interface SourceInfoDto {
