@@ -9,8 +9,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3110",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 3111",
-    "db:snapshot": "node -e \"import('./lib/node-snapshot-test.mjs')\" 2>/dev/null || node --experimental-strip-types scripts/snapshot.mjs"
+    "start": "next start -H 127.0.0.1 -p 3111"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",

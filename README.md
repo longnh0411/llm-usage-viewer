@@ -9,7 +9,7 @@ Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc c�
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
 - **Limit usage**: đặt ngân sách token theo provider (Ollama, Claude Code, Hyper Champ, hoặc pattern tùy ý khớp `provider_id`/`model_id`) — progress bar đã dùng/tối đa theo kỳ ngày/tuần/tháng, đo từ DB sống. Cấu hình lưu `data/usage-limits.json` (đã gitignore).
 
-> **Snapshot rút gọn**: chỉ chụp 4 bảng thống kê (`session`, `model_usage`, `turn_usage`, `tool_usage`) — bỏ `message`/`part` (nội dung chat, ~107MB) nên snapshot giảm từ ~181MB xuống vài MB, Syncthing đồng bộ gần tức thì. Nội dung chat (Context phiên) chỉ đọc được ở nguồn **live** của máy sở hữu DB; snapshot không chụp nên nguồn kia xem được số liệu nhưng không có transcript.
+> **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB.
 
 ## Cách dữ liệu hiểu
 
@@ -38,11 +38,10 @@ Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nế
 
 - Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN (`-H 127.0.0.1` trong script `dev`/`start`).
 - Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
-  - Linux/macOS: `BRIDGE_DIR=$HOME/zcode-usage-sync`, `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
-  - Windows: `BRIDGE_DIR=C:\Users\<tên>\zcode-usage-sync`, `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
+  - Linux/macOS: `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
+  - Windows: `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
 - `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
 - **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang.
-- Snapshot/Syncthing chạy bình thường: chỉ cần share folder bridge (`zcode-usage-sync`).
 
 ## Tự khởi động khi bật máy (Ubuntu/Linux)
 
@@ -79,28 +78,6 @@ Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứn
 - Cần extension `ubuntu-appindicators@ubuntu.com` đang bật (mặc định có trên Ubuntu):
   `gnome-extensions info ubuntu-appindicators@ubuntu.com`
 
-## Đồng bộ 2 máy (nhà + công) qua Syncthing
-
-Folder bridge là nơi app xuất **snapshot sqlite 1 file rút gọn** (`<MACHINE_LABEL>.snapshot.sqlite`, chỉ 4 bảng thống kê, journal DELETE — không cần cặp `-wal/-shm`) → an toàn để sync mọi thời điểm, và nhỏ nên chụp mọi 10 phút chi phí gần bằng 0.
-
-### Kênh "cloud snapshot" qua git (máy kia offline)
-
-Syncthing cần cả 2 máy online cùng lúc — nếu không, đưa snapshot vào repo (private) là kênh chuyển dữ liệu qua cloud:
-
-- App **tự quét thêm folder `bridge-snapshots/` trong repo** (bên cạnh bridge) — clone/pull máy khác là có nguồn, badge nhãn đúng, không cần cấu hình gì.
-- Cập nhật snapshot trong repo (chạy ở máy có DB, khi muốn chia sẻ): copy `~/zcode-usage-sync/<label>.snapshot.sqlite` vào `bridge-snapshots/` rồi commit — file ~10MB; **đừng tự động commit mỗi 10'** (repo phình nhanh), chỉ commit khi cần chuyển data.
-- Trùng nhãn (file bridge + file repo) tự dedupe — giữ bản mtime mới hơn.
-
-1. Máy home: `.env` đặt `MACHINE_LABEL=home`; máy công: `MACHINE_LABEL=work`.
-2. Cài [Syncthing](https://docs.syncthing.net/) trên 2 máy, **share folder `~/zcode-usage-sync`** 2 chiều (muốn tự chạy nền Linux: `syncthing` + process autostart).
-3. App mỗi máy quét mọi `*.snapshot.sqlite` trong bridge → dashboard có picker "Nguồn" để xem **phiên của cả 2 máy**, badge nhãn (home/work/DB sống).
-
-Máy này không có ZCode? App vẫn chạy xem được snapshot của máy kia.
-
-## Snapshot định kỳ
-
-Tạo snapshot ngay khi app boot + lặp **10 phút** (env `SNAPSHOT_INTERVAL_MS` để đổi, `SNAPSHOT_FORCE=1` bỏ qua throttle). Ghi qua file `.tmp` rồi rename nguyên tử — Syncthing không bao giờ thấy file dở dang.
-
 ## Nguồn Claude Code (Phase 2)
 
 Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claude/projects` — đọc trực tiếp transcript JSONL:
@@ -109,7 +86,6 @@ Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claud
 - **Dedupe bắt buộc**: cùng một message assistant được ghi nhiều dòng (streaming) → chỉ lấy bản **cuối** theo `message.id`; session id trùng ở 2 project folder → giữ file **mtime mới nhất**.
 - **Chuẩn hoá ngữ nghĩa token**: Claude `input_tokens` = chỉ token MỚI (cache_read/cache_creation riêng) — khác ZCode (input là tổng) → adapter cộng lại để công thức "fresh = input − cache đọc" giữ nguyên. Đã đối chiếu tuyệt đối với phép sum độc lập (9.823 messages).
 - Cache theo fingerprint (mtime+size mọi file) — khi có phiên claude mới ghi, lần gọi API sau tự rebuild (~1-5s cho ~114MB).
-- Chưa đồng bộ claude qua bridge (chỉ đọc nguồn máy hiện tại); nếu cần sẽ thêm `<label>.claude.sqlite` sau.
 
 ## PWA
 
@@ -126,11 +102,9 @@ app/                    # Next.js App Router (page + api routes)
 components/             # DailyChart, UsageLimits, SessionDrawer (panel chi tiết), LiveTokens, SessionContext
 lib/
   db.ts                 # đường dẫn + openReadonly
-  sources.ts            # registry nguồn (live + snapshot), cache connection
+  sources.ts            # registry nguồn (live + claude jsonl), cache connection
   queries.ts            # SQL gộp: sessions / turns / tools phân bổ / agents / parts
-  snapshot.ts           # rút gọn DB (4 bảng thống kê) → bridge, file-lock + journal DELETE
   types.ts, format.ts
-instrumentation.ts      # snapshot boot + interval 10'
 windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
 start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
 scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)

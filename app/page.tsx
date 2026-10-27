@@ -92,15 +92,14 @@ export default function DashboardPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  /* sources: mặc định DB sống, fallback snapshot của chính máy */
+  /* sources: mặc định DB sống */
   useEffect(() => {
     fetch('/api/sources')
       .then((r) => r.json())
       .then((d: SourcesResp) => {
         setSources(d.sources);
         const live = d.sources.find((s) => s.kind === 'live');
-        const selfSnap = d.sources.find((s) => s.isSelf && s.kind === 'snapshot');
-        setSource((live ?? selfSnap ?? d.sources[0])?.id ?? '');
+        setSource((live ?? d.sources[0])?.id ?? '');
       })
       .catch(() => setError('Không tải được danh sách nguồn dữ liệu'));
   }, [nonce]);
@@ -292,7 +291,7 @@ export default function DashboardPage() {
                 Đặt <code>ZCODE_DB_DIR</code> trong <code>.env</code> trỏ tới folder chứa{' '}
                 <code>db.sqlite</code> (mặc định <code>~/.zcode/cli/db</code>).
               </li>
-              <li>Hoặc copy <code>*.snapshot.sqlite</code> vào folder bridge.</li>
+              <li>Khi máy khác chạy app, provider card sẽ hiện DB sống của máy đó</li>
             </ul>
           </div>
         ) : (
@@ -386,7 +385,7 @@ export default function DashboardPage() {
                     <span>·</span>
                     <span>{hiddenEmpty > 0 ? `ẩn ${fmtInt(hiddenEmpty)} phiên rỗng` : 'không ẩn gì'}</span>
                     <span>·</span>
-                    <span className="text-accent-cyan">nguồn: {selected ? `${selected.label} (${selected.kind === 'live' ? 'live' : selected.kind === 'claude' ? 'jsonl' : 'snapshot'})` : '—'}</span>
+                    <span className="text-accent-cyan">nguồn: {selected ? `${selected.label} (${selected.kind === 'live' ? 'live' : 'jsonl'})` : '—'}</span>
                   </div>
                 </div>
               </div>

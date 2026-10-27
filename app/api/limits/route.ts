@@ -1,6 +1,13 @@
 import type { NextRequest } from 'next/server';
 import { findSource, openSource } from '@/lib/sources';
-import { distinctProviders, isValidPeriod, loadLimits, saveLimits, slugify, usageForLimit } from '@/lib/limits';
+import {
+  isValidPeriod,
+  loadLimits,
+  saveLimits,
+  slugify,
+  usageByProvider,
+  usageForLimit,
+} from '@/lib/limits';
 import type { UsageLimit } from '@/lib/types-limits';
 
 export const runtime = 'nodejs';
@@ -9,8 +16,10 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_TZ = 'Asia/Ho_Chi_Minh';
 
 interface StatusResp {
-  limits: Array<UsageLimit & { usedTokens: number; pct: number; remainingTokens: number }>;
-  providers: { provider: string; req: number }[];
+  /** Ngân sách tự cấu hình (data/usage-limits.json — file tay, UI chỉ đọc) */
+  budgets: Array<UsageLimit & { usedTokens: number; pct: number; remainingTokens: number }>;
+  /** Tổng đã dùng theo provider trong 5h + tuần */
+  providers: Array<{ provider: string; req: number; tokens5h: number; tokensWeek: number }>;
   error?: string;
 }
 
@@ -23,12 +32,12 @@ function status(): StatusResp {
   } catch {
     db = null;
   }
-  const out = limits.map((l) => {
+  const budgets = limits.map((l) => {
     const usedTokens = db ? usageForLimit(db, l, DEFAULT_TZ) : 0;
     const pct = l.limitTokens > 0 ? Math.round((usedTokens / l.limitTokens) * 1000) / 10 : 0;
     return { ...l, usedTokens, pct, remainingTokens: Math.max(0, l.limitTokens - usedTokens) };
   });
-  return { limits: out, providers: db ? distinctProviders(db) : [] };
+  return { budgets, providers: db ? usageByProvider(db, DEFAULT_TZ) : [] };
 }
 
 export async function GET(): Promise<Response> {

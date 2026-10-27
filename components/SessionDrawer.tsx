@@ -194,7 +194,7 @@ export function SessionDrawer({
               {/* meta chips */}
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                 <span className="px-1.5 py-0.5 rounded bg-violet-950/50 text-accent-violetbright border border-violet-800/40">
-                  {sourceKind === 'live' ? 'live DB' : sourceKind === 'claude' ? 'jsonl' : 'snapshot'} · {sourceLabel}
+                  {sourceKind === 'live' ? 'live DB' : 'jsonl'} · {sourceLabel}
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-obsidian-950 text-obsidian-muted border border-obsidian-border">
                   {detail.taskType}

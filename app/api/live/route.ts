@@ -16,14 +16,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     return Response.json({ error: `Nguồn không tồn tại: ${source}` }, { status: 404 });
   }
 
-  // chỉ nguồn live ghi được theo giây — snapshot 10 phút/lần, claude cache theo jsonl
+  // chỉ nguồn live ghi theo giây — claude cache theo jsonl
   if (known.kind !== 'live') {
     return Response.json({
       live: false,
       reason:
-        known.kind === 'snapshot'
-          ? ' Snapshot máy khác — dữ liệu cập nhật 10 phút/lần, không có feed theo giây.'
-          : 'Nguồn Claude đã cache khi jsonl đổi — không có feed theo giây.',
+        'Nguồn Claude đã cache khi jsonl đổi — không có feed theo giây.',
       running: false,
       totals: null,
       buckets: [],

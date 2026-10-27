@@ -90,13 +90,36 @@ export function usageForLimit(db: Database.Database, limit: UsageLimit, tz: stri
   return row?.t ?? 0;
 }
 
-/** Danh sách provider có trong DB (gợi ý cho form) — sắp theo số request. */
-export function distinctProviders(db: Database.Database): { provider: string; req: number }[] {
-  return db
-    .prepare(
-      `SELECT provider_id AS provider, COUNT(*) AS req
-       FROM model_usage WHERE provider_id IS NOT NULL AND provider_id != ''
-       GROUP BY provider_id ORDER BY req DESC LIMIT 40`,
-    )
-    .all() as { provider: string; req: number }[];
+export interface ProviderUsage {
+  provider: string;
+  req: number;
+  /** tổng token trong 5 giờ gần nhất (input+output+reasoning+cache đọc) */
+  tokens5h: number;
+  /** tổng token 7 ngày gần nhất */
+  tokensWeek: number;
+}
+
+/** Tổng token theo provider_id trong 2 cửa sổ 5h và tuần (7 ngày) — sort theo tuần giảm dần. */
+export function usageByProvider(db: Database.Database, tz: string): ProviderUsage[] {
+  const from5h = periodStartTs('5h', tz);
+  const fromWeek = periodStartTs('week', tz);
+  return (
+    db
+      .prepare(
+        `SELECT provider_id AS provider, COUNT(*) AS req,
+                COALESCE(SUM(CASE WHEN started_at >= ? THEN input_tokens + output_tokens + reasoning_tokens + cache_read_input_tokens ELSE 0 END), 0) AS tokens5h,
+                COALESCE(SUM(input_tokens + output_tokens + reasoning_tokens + cache_read_input_tokens), 0) AS tokensWeek
+         FROM model_usage
+         WHERE started_at >= ? AND started_at IS NOT NULL
+           AND provider_id IS NOT NULL AND provider_id != ''
+         GROUP BY provider_id
+         ORDER BY tokensWeek DESC LIMIT 12`,
+      )
+      .all(from5h, fromWeek) as Record<string, unknown>[]
+  ).map((r) => ({
+    provider: String(r.provider),
+    req: Number(r.req) || 0,
+    tokens5h: Number(r.tokens5h) || 0,
+    tokensWeek: Number(r.tokensWeek) || 0,
+  }));
 }

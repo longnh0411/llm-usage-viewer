@@ -189,7 +189,7 @@ export interface ContextWindowInfo {
 
 export interface SourceInfoDto {
   id: string;
-  kind: 'live' | 'snapshot' | 'claude';
+  kind: 'live' | 'claude';
   label: string;
   sizeBytes: number;
   mtimeMs: number;

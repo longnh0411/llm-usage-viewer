@@ -29,7 +29,7 @@ export async function GET(
     return Response.json({ error: `Nguồn không tồn tại: ${source}` }, { status: 404 });
   }
 
-  // context window đo được cho mọi nguồn có model_usage (live/snapshot/claude) — mở DB trước
+  // context window đo được cho mọi nguồn có model_usage (live/claude) — mở DB trước
   let windowInfo: Awaited<ReturnType<typeof getSessionContextWindow>> = null;
   try {
     const db = openSource(source);
@@ -41,9 +41,7 @@ export async function GET(
   if (known.kind !== 'live') {
     return Response.json({
       ...UNAVAILABLE(
-        known.kind === 'snapshot'
-          ? 'Snapshot không chụp nội dung chat — context chỉ xem được với nguồn live của máy sở hữu DB.'
-          : 'Cache gọn 3 bảng của Claude không gồm nội dung chat.',
+        'Chat (message/part) chỉ đọc được với nguồn live của máy sở hữu DB.',
       ),
       window: windowInfo,
     });

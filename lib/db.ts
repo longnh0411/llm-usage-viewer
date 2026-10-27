@@ -29,16 +29,7 @@ export function liveDbPath(): string {
   return path.join(dbDir(), DB_FILENAME);
 }
 
-/** Folder bridge chia sẻ qua Syncthing: biến môi trường > ~/zcode-usage-sync. */
-export function bridgeDir(): string {
-  const custom = process.env.BRIDGE_DIR;
-  if (custom) return custom;
-  return firstExistingDir([
-    path.join(os.homedir(), 'zcode-usage-sync'),
-  ]);
-}
-
-/** Nhãn máy (home/work/...) hiện trong dashboard và tên file snapshot. */
+/** Nhãn máy (home/work/...) hiện trong dashboard + provider nav. */
 export function machineLabel(): string {
   const env = process.env.MACHINE_LABEL;
   if (env) return env;
@@ -47,10 +38,6 @@ export function machineLabel(): string {
   } catch {
     return 'unknown';
   }
-}
-
-export function ensureDir(dir: string): void {
-  fs.mkdirSync(dir, { recursive: true });
 }
 
 /** Mở connection SQLite chỉ-đọc (WAL cho phép nhiều reader cùng lúc, không lock app ZCode). */

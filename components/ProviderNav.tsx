@@ -3,7 +3,6 @@
 import {
   Blocks,
   ChevronDown,
-  Flame,
   Mountain,
   Rocket,
   Terminal,
@@ -33,13 +32,13 @@ const kindDot = (kind: SourceInfoDto['kind']): string =>
   kind === 'live' ? 'bg-emerald-500' : kind === 'claude' ? 'bg-accent-cyan' : 'bg-amber-400';
 
 const kindLabel = (kind: SourceInfoDto['kind']): string =>
-  kind === 'live' ? 'DB sống' : kind === 'claude' ? 'jsonl' : 'snapshot';
+  kind === 'live' ? 'DB sống' : 'jsonl';
 
 /** Cột trái: card provider (ZCode / Claude Code + placeholder) — chọn provider = chọn nguồn. */
 export function ProviderNav({ sources, source, onSelect, variant = 'sidebar', className = '' }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const zcodeSources = sources.filter((s) => s.kind === 'live' || s.kind === 'snapshot');
+  const zcodeSources = sources.filter((s) => s.kind === 'live');
   const claudeSource = sources.find((s) => s.kind === 'claude');
 
   const zcodeActive = zcodeSources.some((s) => s.id === source);
@@ -98,9 +97,7 @@ export function ProviderNav({ sources, source, onSelect, variant = 'sidebar', cl
         }}
         className={itemBtn(zcodeActive)}
       >
-        <span className="h-9 w-9 shrink-0 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-700 flex items-center justify-center font-bold text-white text-sm shadow-sm">
-          Z
-        </span>
+        <img src="/brands/zcode.png" alt="ZCode" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
         <span className="flex-1 min-w-0">
           <span className={isTop ? 'block text-xs font-semibold text-obsidian-text truncate' : 'block text-sm font-semibold text-obsidian-text truncate'}>
             ZCode
@@ -125,8 +122,8 @@ export function ProviderNav({ sources, source, onSelect, variant = 'sidebar', cl
         onClick={() => onSelect(claudeSource.id)}
         className={itemBtn(claudeActive)}
       >
-        <span className="h-9 w-9 shrink-0 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-sm">
-          <Flame className="w-4 h-4" />
+        <span className="h-9 w-9 shrink-0 rounded-lg bg-obsidian-950 border border-obsidian-border flex items-center justify-center">
+          <img src="/brands/claude.svg" alt="Claude Code" className="h-5 w-5" />
         </span>
         <span className="flex-1 min-w-0">
           <span className={isTop ? 'block text-xs font-semibold text-obsidian-text truncate' : 'block text-sm font-semibold text-obsidian-text truncate'}>

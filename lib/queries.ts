@@ -781,7 +781,7 @@ export function getSessionContext(
   if (!hasTables(db, ['message', 'part'])) {
     return {
       available: false,
-      reason: 'Nguồn này không có bảng chat (snapshot không chụp message/part) — mở nguồn live của máy sở hữu DB để xem.',
+      reason: 'Database này không có bảng chat (message/part) — chỉ DB sống của ZCode có.',
       moreOlder: false,
       oldestSeq: null,
       messages: [],
