@@ -13,12 +13,10 @@ import {
   ExternalLink,
   Folder,
   Play,
-  Radio,
   RefreshCw,
   Search,
   Sparkles,
   Terminal,
-  Wrench,
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
@@ -304,7 +302,7 @@ export default function DashboardPage() {
 
             {/* ===================== KPI ===================== */}
             <section aria-label="Tổng quan Token và Yêu Cầu">
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
                 <KpiCard
                   label="Input"
                   accent="emerald"
@@ -332,20 +330,6 @@ export default function DashboardPage() {
                   icon={<Sparkles className="w-3.5 h-3.5 text-accent-violetbright" />}
                   cap="Reasoning tokens nội tại"
                   parsed={totals ? fmtSplit(totals.reas) : { num: '—', unit: '' }}
-                />
-                <KpiCard
-                  label="Requests"
-                  accent="plain"
-                  icon={<Radio className="w-3.5 h-3.5 text-obsidian-muted" />}
-                  cap="Tổng lượt gọi API Claude/ZCode"
-                  parsed={{ num: fmtInt(totals?.req ?? 0), unit: '' }}
-                />
-                <KpiCard
-                  label="Tool calls"
-                  accent="plain"
-                  icon={<Wrench className="w-3.5 h-3.5 text-obsidian-muted" />}
-                  cap="Bash, File Read, Grep, Edit"
-                  parsed={{ num: fmtInt(totals?.calls ?? 0), unit: '' }}
                 />
               </div>
             </section>
