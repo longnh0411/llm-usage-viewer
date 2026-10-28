@@ -95,16 +95,31 @@ export function listSessions(db: Database.Database, opts: ListSessionsOpts = {})
     ).map((r) => [r.sid, r]),
   );
 
-  const models = new Map(
-    (
-      db
-        .prepare(
-          `SELECT session_id AS sid, GROUP_CONCAT(DISTINCT model_id) AS m
-           FROM model_usage GROUP BY session_id`,
-        )
-        .all() as { sid: string; m: string | null }[]
-    ).map((r) => [r.sid, r.m ? r.m.split(',').sort() : []]),
-  );
+  // model từng phiên — sắp theo LẦN DÙNG GẦN NHẤT (models[0] = model mới nhất)
+  const models = new Map<string, string[]>();
+  {
+    const rows = db
+      .prepare(
+        `SELECT session_id AS sid, model_id AS model, MAX(completed_at) AS lastAt
+         FROM model_usage WHERE model_id IS NOT NULL
+         GROUP BY session_id, model_id`,
+      )
+      .all() as { sid: string; model: string; lastAt: number | null }[];
+    const bySid = new Map<string, { model: string; lastAt: number }[]>();
+    for (const r of rows) {
+      const list = bySid.get(r.sid) ?? [];
+      list.push({ model: r.model, lastAt: r.lastAt ?? 0 });
+      bySid.set(r.sid, list);
+    }
+    for (const [sid, list] of bySid) {
+      models.set(
+        sid,
+        list
+          .sort((a, b) => b.lastAt - a.lastAt || a.model.localeCompare(b.model))
+          .map((x) => x.model),
+      );
+    }
+  }
 
   const tools = new Map(
     (
