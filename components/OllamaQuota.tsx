@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, RefreshCw, X } from 'lucide-react';
 import { fmtInt } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import type { OllamaModelUse, OllamaQuotaSnapshot } from '@/lib/types-ollama';
@@ -119,9 +119,10 @@ export function OllamaQuota() {
   const ring = usedPct ?? 0;
   const cred = data?.kind === 'credits' ? data.credits : undefined;
 
+  const weeklyPct = data?.weekly?.usedPct;
   return (
-    <div ref={wrapRef} className="relative">
-      {/* ===================== BUTTON + DONUT ===================== */}
+    <div ref={wrapRef} className="relative mt-3">
+      {/* ===================== CARD (ngang hàng provider, cột trái) ===================== */}
       <button
         onClick={() => setOpen((v) => !v)}
         title={
@@ -130,43 +131,56 @@ export function OllamaQuota() {
             : `Ollama — Session usage ${usedPct.toFixed(1)}% used (bấm để xem chi tiết)`
         }
         aria-label="Hạn mức Ollama"
-        className="relative h-9 w-9 glass-thin rounded-full grid place-items-center text-obsidian-muted hover:text-obsidian-text hover:bg-white/10 transition-colors"
+        className={`glass w-full flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition-all hover:bg-white/5 ${
+          open ? 'ring-1 ring-accent-violet/50' : ''
+        }`}
       >
-        {/* vòng donut % session 5h */}
-        <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-          <circle cx="18" cy="18" r={RING_R} fill="none" strokeWidth="2.5" className="text-obsidian-750/70" stroke="currentColor" />
-          {ring > 0 ? (
-            <circle
-              cx="18"
-              cy="18"
-              r={RING_R}
-              fill="none"
-              stroke={ringColor(ring)}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
-            />
-          ) : null}
-        </svg>
-        {/* logo Ollama thật — mask để đổi màu theo theme */}
-        <span
-          className="relative h-[18px] w-[18px] bg-obsidian-text"
-          style={{
-            WebkitMaskImage: 'url(/brands/ollama.svg)',
-            maskImage: 'url(/brands/ollama.svg)',
-            WebkitMaskSize: 'contain',
-            maskSize: 'contain',
-            WebkitMaskRepeat: 'no-repeat',
-            maskRepeat: 'no-repeat',
-            WebkitMaskPosition: 'center',
-            maskPosition: 'center',
-          }}
-        />
+        {/* vòng donut % session 5h + logo */}
+        <span className="relative h-9 w-9 shrink-0 grid place-items-center">
+          <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="18" cy="18" r={RING_R} fill="none" strokeWidth="2.5" className="text-obsidian-750/70" stroke="currentColor" />
+            {ring > 0 ? (
+              <circle
+                cx="18"
+                cy="18"
+                r={RING_R}
+                fill="none"
+                stroke={ringColor(ring)}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
+              />
+            ) : null}
+          </svg>
+          {/* logo Ollama thật — mask để đổi màu theo theme */}
+          <span
+            className="h-[18px] w-[18px] bg-obsidian-text"
+            style={{
+              WebkitMaskImage: 'url(/brands/ollama.svg)',
+              maskImage: 'url(/brands/ollama.svg)',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+            }}
+          />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-semibold text-obsidian-text truncate">Ollama</span>
+          <span className="block text-[10px] font-mono text-obsidian-muted truncate">
+            {usedPct === null
+              ? 'hạn mức cloud'
+              : `${usedPct.toFixed(1)}% session${weeklyPct != null ? ` · ${weeklyPct.toFixed(1)}% tuần` : ''}`}
+          </span>
+        </span>
+        <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-obsidian-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
       {open ? (
-        <div className="absolute right-0 top-full mt-2 z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto glass-strong rounded-2xl border border-obsidian-border p-5 shadow-2xl">
+        <div className="absolute left-0 top-full mt-2 z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto glass-strong rounded-2xl border border-obsidian-border p-5 shadow-2xl">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
               <img src="/brands/ollama.svg" alt="" className="h-5 w-5 rounded bg-black p-0.5" />
