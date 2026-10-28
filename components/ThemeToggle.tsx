@@ -31,7 +31,7 @@ export function ThemeToggle() {
       onClick={toggle}
       title={dark === false ? 'Chuyển sang dark mode' : 'Chuyển sang light mode'}
       aria-label="Chuyển dark/light mode"
-      className="glass-thin h-8 w-8 flex items-center justify-center rounded-full hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
+      className=" cursor-pointer glass-thin h-8 w-8 flex items-center justify-center rounded-full hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
     >
       {dark === null ? <Moon className="w-4 h-4 opacity-40" /> : dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
     </button>

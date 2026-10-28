@@ -145,9 +145,9 @@ export function SessionContext({ sessionId, source }: Props) {
 
   return (
     <section className="glass-thin rounded-2xl p-4" data-purpose="session-context">
-      <button
+      <button 
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between gap-2 mb-3 text-left"
+        className="cursor-pointer w-full flex items-center justify-between gap-2 mb-3 text-left"
       >
         <div className="flex items-center gap-2">
           <span className="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-800/40 text-accent-cyan">
@@ -180,7 +180,7 @@ export function SessionContext({ sessionId, source }: Props) {
         <button
           onClick={loadOlder}
           disabled={loadingOlder}
-          className="mt-3 w-full text-xs text-accent-violetbright hover:underline disabled:opacity-50"
+          className=" cursor-pointer mt-3 w-full text-xs text-accent-violetbright hover:underline disabled:opacity-50"
         >
           {loadingOlder ? 'Đang load…' : 'Hiện thêm message cũ hơn'}
         </button>

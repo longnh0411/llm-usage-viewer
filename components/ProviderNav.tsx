@@ -1,187 +1,92 @@
 'use client';
 
-import {
-  Blocks,
-  ChevronDown,
-  Mountain,
-  Rocket,
-  Terminal,
-} from 'lucide-react';
-import { useState } from 'react';
+import { Blocks, Mountain, Rocket, Terminal } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import type { SourceInfoDto } from '@/lib/types';
-import { fmtSourceBytes } from '@/lib/format';
 
 interface Props {
   sources: SourceInfoDto[];
   source: string;
   onSelect: (id: string) => void;
-  /** 'sidebar' = cột trái cố định; 'top' = dải chips ngang cho màn nhỏ */
-  variant?: 'sidebar' | 'top';
-  className?: string;
 }
 
-const PLACEHOLDERS: { name: string; Glyph: ComponentType<{ className?: string }>; note: string }[] = [
-  { name: 'Cline Code', Glyph: Blocks, note: 'chưa có DB' },
-  { name: 'Kilo Code', Glyph: Mountain, note: 'chưa có DB' },
-  { name: 'Antigravity', Glyph: Rocket, note: 'chưa có DB' },
-  { name: 'Codex CLI', Glyph: Terminal, note: 'chưa có DB' },
+const PLACEHOLDERS: { name: string; Glyph: ComponentType<{ className?: string }> }[] = [
+  { name: 'Cline Code', Glyph: Blocks },
+  { name: 'Kilo Code', Glyph: Mountain },
+  { name: 'Antigravity', Glyph: Rocket },
+  { name: 'Codex CLI', Glyph: Terminal },
 ];
 
-const kindDot = (kind: SourceInfoDto['kind']): string =>
-  kind === 'live' ? 'bg-emerald-500' : kind === 'claude' ? 'bg-accent-cyan' : 'bg-amber-400';
-
-const kindLabel = (kind: SourceInfoDto['kind']): string =>
-  kind === 'live' ? 'DB sống' : 'jsonl';
-
-/** Cột trái: card provider (ZCode / Claude Code + placeholder) — chọn provider = chọn nguồn. */
-export function ProviderNav({ sources, source, onSelect, variant = 'sidebar', className = '' }: Props) {
-  const [expanded, setExpanded] = useState<string | null>(null);
-
+/**
+ * Thanh menu trái kiểu macOS dock: chỉ icon, sát lề trái, bo tròn 2 đầu,
+ * hover icon to lên + sáng lên + tooltip tên (hiệu ứng kiểu dock).
+ * Chọn icon = chọn nguồn dữ liệu.
+ */
+export function ProviderNav({ sources, source, onSelect }: Props) {
   const zcodeSources = sources.filter((s) => s.kind === 'live');
   const claudeSource = sources.find((s) => s.kind === 'claude');
-
-  const zcodeActive = zcodeSources.some((s) => s.id === source);
-  const claudeActive = source === claudeSource?.id;
   const zcodeDefault = zcodeSources.find((s) => s.kind === 'live') ?? zcodeSources[0];
 
-  const isTop = variant === 'top';
-  const wrap = isTop
-    ? `glass rounded-2xl px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto ${className}`
-    : `glass rounded-2xl p-2.5 ${className}`;
-  const itemWrap = isTop
-    ? 'relative shrink-0'
-    : 'relative';
-  const itemBtn = (active: boolean): string =>
-    isTop
-      ? `flex items-center gap-2 rounded-full px-2.5 py-1.5 transition-all ${
-          active ? 'bg-violet-500/10 ring-1 ring-accent-violet/50' : 'hover:bg-white/5'
-        }`
-      : `w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all ${
-          active ? 'bg-violet-500/10 ring-1 ring-accent-violet/50' : 'hover:bg-white/5 border border-transparent'
-        }`;
-
-  const subSources = (list: SourceInfoDto[]): ReactNode =>
-    expanded === list[0]?.id && !isTop && list.length > 1 ? (
-      <div className="mt-1 mb-2 ml-2 space-y-0.5">
-        {list.map((s2) => (
-          <button
-            key={s2.id}
-            onClick={() => onSelect(s2.id)}
-            className={`w-full flex items-center gap-2 rounded-lg px-2 py-1 text-[11px] transition-colors ${
-              s2.id === source ? 'bg-white/10 text-obsidian-text' : 'text-obsidian-muted hover:bg-white/5 hover:text-obsidian-text'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${kindDot(s2.kind)} shrink-0`} />
-            <span className="truncate">{s2.label}</span>
-            <span className="shrink-0 ml-auto font-mono text-[10px]">
-              {kindLabel(s2.kind)} · {fmtSourceBytes(s2.sizeBytes)}
-            </span>
-          </button>
-        ))}
-      </div>
-    ) : null;
-
-  const zcodeCard: ReactNode = zcodeSources.length || zcodeDefault ? (
-    <div className={itemWrap} key="zcode-provider">
-      <button
-        onClick={() => {
-          if (!zcodeDefault) return;
-          if (isTop) { onSelect(zcodeDefault.id); return; }
-          if (zcodeActive && zcodeSources.length > 1) {
-            setExpanded((e) => (e === zcodeDefault.id ? null : (zcodeDefault?.id ?? null)));
-          } else {
-            setExpanded(zcodeDefault.id);
-            onSelect(zcodeDefault.id);
-          }
-        }}
-        className={itemBtn(zcodeActive)}
-      >
-        <img src="/brands/zcode.png" alt="ZCode" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
-        <span className="flex-1 min-w-0">
-          <span className={isTop ? 'block text-xs font-semibold text-obsidian-text truncate' : 'block text-sm font-semibold text-obsidian-text truncate'}>
-            ZCode
-          </span>
-          {!isTop ? (
-            zcodeActive ? (
-              <span className="mt-0.5 flex items-center gap-1.5">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
-                <span className="text-[10px] font-mono text-emerald-400">active</span>
-              </span>
-            ) : (
-              <span className="block text-[10px] font-mono text-obsidian-muted truncate">bấm để xem</span>
-            )
-          ) : null}
-        </span>
-        {!isTop && zcodeSources.length > 1 ? (
-          <ChevronDown className={`w-3.5 h-3.5 text-obsidian-muted transition-transform ${zcodeActive && expanded === zcodeDefault?.id ? 'rotate-180' : ''}`} />
-        ) : null}
-      </button>
-      {zcodeDefault ? subSources(zcodeSources) : null}
-    </div>
-  ) : null;
-
-  const claudeCard: ReactNode = claudeSource ? (
-    <div className={itemWrap} key="claude-provider">
-      <button
-        onClick={() => onSelect(claudeSource.id)}
-        className={itemBtn(claudeActive)}
-      >
-        <span className="h-9 w-9 shrink-0 rounded-lg bg-obsidian-950 border border-obsidian-border flex items-center justify-center">
-          <img src="/brands/claude.svg" alt="Claude Code" className="h-5 w-5" />
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className={isTop ? 'block text-xs font-semibold text-obsidian-text truncate' : 'block text-sm font-semibold text-obsidian-text truncate'}>
-            Claude Code
-          </span>
-          {!isTop && claudeActive ? (
-            <span className="mt-0.5 flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <span className="text-[10px] font-mono text-emerald-400">active</span>
-            </span>
-          ) : null}
-        </span>
-      </button>
-    </div>
-  ) : null;
-
-  const placeholderCards: ReactNode[] = PLACEHOLDERS.map(({ name, Glyph, note }) => (
-    <div className={itemWrap} key={name}>
-      <div
-        className={`${itemBtn(false)} opacity-45 cursor-not-allowed`}
-        title={note}
-      >
-        <span className="h-9 w-9 shrink-0 rounded-lg bg-obsidian-750 border border-obsidian-border flex items-center justify-center text-obsidian-muted">
-          <Glyph className="w-4 h-4" />
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className={isTop ? 'block text-xs font-semibold text-obsidian-muted truncate' : 'block text-sm font-semibold text-obsidian-muted truncate'}>
-            {name}
-          </span>
-          {!isTop ? <span className="block text-[10px] font-mono text-obsidian-muted/70">{note}</span> : null}
-        </span>
-      </div>
-    </div>
-  ));
+  const zActive = zcodeSources.some((s) => s.id === source);
+  const cActive = source === claudeSource?.id;
 
   return (
-    <nav className={wrap} data-purpose="provider-nav">
-      {!isTop ? (
-        <p className="px-2.5 pt-1 pb-2 text-[10px] font-mono uppercase tracking-wider text-obsidian-muted">
-          Providers
-        </p>
+    <nav
+      data-purpose="provider-nav"
+      className="fixed left-6 top-1/2 z-40 flex h-auto w-16 -translate-y-1/2 flex-col items-center gap-3 glass-strong rounded-full px-3 py-4"
+    >
+      <RailItem name="ZCode" active={zActive} onClick={() => zcodeDefault && onSelect(zcodeDefault.id)}>
+        <img src="/brands/zcode.png" alt="" className="h-7 w-7 rounded-lg object-cover" />
+      </RailItem>
+
+      {claudeSource ? (
+        <RailItem name="Claude Code" active={cActive} onClick={() => onSelect(claudeSource.id)}>
+          <img src="/brands/claude.svg" alt="" className="h-6 w-6" />
+        </RailItem>
       ) : null}
-      <div className={isTop ? 'contents' : 'space-y-1'}>
-        {zcodeCard}
-        {claudeCard}
-        {!isTop ? placeholderCards : placeholderCards.slice(0, 2)}
-      </div>
+
+      <div className="my-1 h-px w-6 bg-obsidian-border/90" />
+
+      {PLACEHOLDERS.map(({ name, Glyph }) => (
+        <RailItem key={name} name={`${name} — sắp có`} active={false} dimmed>
+          <Glyph className="h-6 w-6" />
+        </RailItem>
+      ))}
     </nav>
+  );
+}
+
+function RailItem({
+  name,
+  active,
+  onClick,
+  children,
+  dimmed,
+}: {
+  name: string;
+  active: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+  dimmed?: boolean;
+}) {
+  return (
+    <div className="group relative flex justify-center">
+      <button
+        onClick={onClick}
+        title={name}
+        className={`cursor-pointer relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 hover:scale-110 hover:bg-white/10 hover:brightness-125 active:scale-95 ${
+          active ? 'bg-violet-500/15 shadow-[0_0_16px_-2px_rgba(139,92,246,0.5)]' : ''
+        } ${dimmed ? 'opacity-40' : ''}`}
+      >
+        {children}
+        {active ? (
+          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-obsidian-950" />
+        ) : null}
+      </button>
+      {/* tooltip bên phải — hover mới hiện */}
+      <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 translate-x-[-4px] whitespace-nowrap rounded-lg glass-thin px-2 py-1 text-[11px] text-obsidian-text opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100">
+        {name}
+      </span>
+    </div>
   );
 }

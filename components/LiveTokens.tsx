@@ -187,7 +187,7 @@ export function LiveTokens({ sessionId, source, fallbackTotals }: Props) {
                   if (!active || !payload?.length) return null;
                   const p = payload[0].payload as PlotRow;
                   return (
-                    <div className="pointer-events-none whitespace-nowrap px-2 py-1 rounded text-[11px] font-mono shadow-lg border bg-obsidian-950 border-obsidian-border text-white">
+                    <div className="pointer-events-none whitespace-nowrap px-2 py-1 rounded text-[11px] font-mono shadow-lg border bg-obsidian-900 border-obsidian-border text-obsidian-text">
                       {timeOf(p.sec)} · +{fmtTokens(p.fresh)} in · +{fmtTokens(p.gen)} gen
                       {p.req > 0 ? ` · ${p.req} req` : ''}
                     </div>

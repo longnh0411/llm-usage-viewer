@@ -43,6 +43,13 @@
 html:not(.dark) {
   /* nền xám cho light mode */
   --c-page-bg: #d7d9e0;
+  /* accent ĐẬM hơn ở light mode — chữ sáng trên nền trắng là không đọc được */
+  --c-accent-violet: #7c3aed;
+  --c-accent-violetbright: #6d28d9;
+  --c-accent-emerald: #047857;
+  --c-accent-amber: #b45309;
+  --c-accent-cyan: #0e7490;
+  --c-accent-rose: #be123c;
   /* glass sáng: card TRẮNG gần đục + shadow-2xl trên nền xám */
   --glass-bg: rgba(255, 255, 255, 0.92);
   --glass-bg-strong: rgba(255, 255, 255, 0.98);
@@ -209,4 +216,40 @@ html:not(.dark) .aurora-bg {
 /* bar glow khi hover / peak */
 .chart-bar-glow:hover {
   filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.8));
+}
+
+/* ---------- chip: nền nhạt + chữ tương phản ở cả 2 theme ---------- */
+.chip-violet {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.32);
+  color: var(--c-accent-violetbright);
+}
+.chip-amber {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: var(--c-accent-amber);
+}
+.chip-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: var(--c-accent-emerald);
+}
+
+/* chart: các cột lớn dần khi vào trang (CSS, tôn trọng reduced-motion) */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0.02);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.recharts-bar-rectangles {
+  transform-origin: bottom;
+  animation: bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recharts-bar-rectangles {
+    animation: none;
+  }
 }

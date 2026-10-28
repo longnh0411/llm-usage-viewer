@@ -127,7 +127,7 @@ export function SessionDrawer({
       {/* scrim */}
       <div
         onClick={requestClose}
-        className={`absolute inset-0 bg-obsidian-950/70 transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-obsidian-950/70 cursor-pointer transition-opacity duration-300 ${
           visible && !closing ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -144,7 +144,7 @@ export function SessionDrawer({
               <button
                 onClick={onBack}
                 title="Về phiên trước đó"
-                className="glass-thin rounded-full p-1.5 text-obsidian-muted hover:bg-white/10 hover:text-obsidian-text transition-colors shrink-0"
+                className=" cursor-pointer glass-thin rounded-full p-1.5 text-obsidian-muted hover:bg-white/10 hover:text-obsidian-text transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -163,14 +163,14 @@ export function SessionDrawer({
             <button
               onClick={copyId}
               title="Sao chép Session ID"
-              className="p-2 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-850 transition-colors"
+              className=" cursor-pointer p-2 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-850 transition-colors"
             >
               {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             </button>
             <button
               onClick={requestClose}
               title="Đóng (Esc)"
-              className="p-2 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-850 transition-colors"
+              className=" cursor-pointer p-2 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-850 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -226,11 +226,11 @@ export function SessionDrawer({
                   </div>
                   <div className="space-y-1.5">
                     {detail.agents.map((a) => (
-                      <button
+                      <button 
                         key={a.id}
                         onClick={() => onOpenSession(a.id)}
                         title={a.title}
-                        className="w-full text-left rounded-lg bg-obsidian-900 border border-obsidian-border hover:border-obsidian-700 hover:bg-obsidian-850 px-3 py-2 transition-colors"
+                        className="cursor-pointer w-full text-left rounded-lg bg-obsidian-900 border border-obsidian-border hover:border-obsidian-700 hover:bg-obsidian-850 px-3 py-2 transition-colors"
                       >
                         <span className="flex items-center gap-2">
                           <span className="min-w-0 flex-1 truncate text-xs text-obsidian-text">{a.title}</span>
@@ -426,9 +426,9 @@ function TurnsTable({ turns }: { turns: SessionDetail['turns'] }) {
         </table>
       </div>
       {turns.length > 100 ? (
-        <button
+        <button 
           onClick={() => setShowAll((v) => !v)}
-          className="mt-2 text-xs text-accent-violetbright hover:underline"
+          className="cursor-pointer mt-2 text-xs text-accent-violetbright hover:underline"
         >
           {showAll ? 'Rút gọn (100 gần nhất)' : `Xem tất cả ${turns.length} turn`}
         </button>

@@ -148,6 +148,7 @@ export function DailyChart({ source, win, nonce, onTotals }: Props) {
     summary.range.to,
   ]);
 
+
   const maxStack = Math.max(
     1,
     ...rows.map((r) => r.freshIn + r.cacheRead + r.output + r.reasoning),
@@ -227,12 +228,12 @@ export function DailyChart({ source, win, nonce, onTotals }: Props) {
                     <div
                       className={`pointer-events-none whitespace-nowrap px-2 py-1 rounded text-[11px] font-mono shadow-lg border ${
                         isPeak
-                          ? 'bg-violet-950 border-violet-600 text-accent-violetbright'
-                          : 'bg-obsidian-950 border-obsidian-border text-white'
+                          ? 'bg-obsidian-900 border-accent-violet/60 text-obsidian-text'
+                          : 'bg-obsidian-900 border-obsidian-border text-obsidian-text'
                       }`}
                     >
                       {keyVi(p.key)}: {fmtTokens(p.total)}
-                      {isPeak ? ' (Peak)' : ''}
+                      {isPeak ? ' (cao nhất)' : ''}
                     </div>
                   );
                 }}
@@ -242,9 +243,7 @@ export function DailyChart({ source, win, nonce, onTotals }: Props) {
                   <Cell
                     key={p.key}
                     fill={
-                      i === maxIdx
-                        ? '#a78bfa'
-                        : `rgba(139, 92, 246, ${Math.min(0.92, 0.35 + 0.55 * (p.total / maxStack)).toFixed(2)})`
+                      `rgba(139, 92, 246, ${Math.min(0.95, 0.32 + 0.63 * (p.total / maxStack)).toFixed(2)})`
                     }
                   />
                 ))}

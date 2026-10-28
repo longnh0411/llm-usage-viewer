@@ -25,7 +25,9 @@ import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SessionDrawer } from '@/components/SessionDrawer';
 import { OllamaQuota } from '@/components/OllamaQuota';
-import { CharmQuota } from '@/components/CharmQuota';
+import { QuotaRail } from '@/components/QuotaRail';
+import { DashboardSkeleton, SessionListSkeleton } from '@/components/DashboardSkeleton';
+import { useCountUp } from '@/components/useCountUp';
 import type { DailyTotals } from '@/components/DailyChart';
 import { fmtInt, fmtRelative, fmtSourceBytes } from '@/lib/format';
 
@@ -70,6 +72,7 @@ export default function DashboardPage() {
   const [hiddenEmpty, setHiddenEmpty] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sourcesLoading, setSourcesLoading] = useState(true);
   const [win, setWin] = useState('today');
   const [totals, setTotals] = useState<DailyTotals | null>(null);
   const [page, setPage] = useState(1);
@@ -96,11 +99,15 @@ export default function DashboardPage() {
     fetch('/api/sources')
       .then((r) => r.json())
       .then((d: SourcesResp) => {
+        setSourcesLoading(false);
         setSources(d.sources);
         const live = d.sources.find((s) => s.kind === 'live');
         setSource((live ?? d.sources[0])?.id ?? '');
       })
-      .catch(() => setError('Không tải được danh sách nguồn dữ liệu'));
+      .catch(() => {
+        setSourcesLoading(false);
+        setError('Không tải được danh sách nguồn dữ liệu');
+      });
   }, [nonce]);
 
   useEffect(() => {
@@ -183,9 +190,9 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col aurora-bg">
+    <div className="h-screen flex flex-col overflow-hidden aurora-bg">
       {/* ===================== HEADER ===================== */}
-      <header className="glass-strong sticky top-0 z-40 px-4 lg:px-8 py-3.5">
+      <header className="glass-strong shrink-0 z-40 px-4 lg:px-8 py-3.5 shadow-2xl">
         <div className="max-w-[1720px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-violet-600 via-indigo-600 to-purple-800 p-0.5 shadow-[0_0_25px_-4px_rgba(139,92,246,0.35)] flex items-center justify-center shrink-0">
@@ -197,19 +204,8 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2.5">
                 <h1 className="text-lg font-bold tracking-tight text-obsidian-text flex items-center gap-2">
                   LLM Usage Viewer
-                  <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-full bg-violet-950/80 text-accent-violetbright border border-violet-800/50">
-                    v2.6
-                  </span>
                 </h1>
               </div>
-              <p className="text-xs text-obsidian-muted font-normal mt-0.5 flex items-center gap-1.5">
-                <span>Lịch sử phiên làm việc ZCode &amp; Claude Code</span>
-                <span className="text-obsidian-700">•</span>
-                <span>token theo session / tool / agent</span>
-                <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[11px] bg-obsidian-800 text-obsidian-muted border border-obsidian-border">
-                  (chỉ đọc DB nguồn)
-                </span>
-              </p>
             </div>
           </div>
 
@@ -225,14 +221,14 @@ export default function DashboardPage() {
             <button
               onClick={refresh}
               title="Làm mới dữ liệu"
-              className="glass-thin rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
+              className=" cursor-pointer glass-thin rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
 
             <button
               onClick={exportJson}
-              className="glass-thin inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
+              className=" cursor-pointer glass-thin inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-obsidian-muted" />
               <span>Xuất JSON</span>
@@ -246,21 +242,21 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="max-w-[1840px] w-full mx-auto flex flex-col lg:flex-row items-start gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6 grow">
-        {/* SIDEBAR TRÁI: provider cards */}
-        <div className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
-          <ProviderNav sources={sources} source={source} onSelect={setSource} className="hidden lg:block" />
-          <ProviderNav sources={sources} source={source} onSelect={setSource} variant="top" className="lg:hidden" />
-        </div>
+      {/* RAIL TRÁI kiểu macOS dock (fixed) */}
+      <ProviderNav sources={sources} source={source} onSelect={setSource} />
+      {/* RAIL PHẢI: hạn mức Ollama + Charm */}
+      <QuotaRail />
+
+      <div className="w-full flex-1 min-h-0 overflow-y-auto flex flex-col lg:flex-row items-start gap-5 pl-[112px] pr-[118px] pt-4 lg:pt-6 pb-6">
         <main className="flex-1 min-w-0 space-y-6 lg:pt-0">
         {/* ===================== FILTER BAR ===================== */}
         <section className="glass flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 p-2.5 rounded-2xl">
           <div className="flex items-center overflow-x-auto gap-1 bg-obsidian-950/70 p-1 rounded-full border border-obsidian-border/60">
             {WINDOWS.map((w) => (
-              <button
+              <button 
                 key={w.id}
                 onClick={() => setWin(w.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 ${
+                className={`cursor-pointer px-3 py-1 text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 ${
                   win === w.id
                     ? 'bg-accent-violet text-white shadow-sm'
                     : 'text-obsidian-muted hover:text-obsidian-text'
@@ -283,6 +279,9 @@ export default function DashboardPage() {
         </section>
 
         {sources.length === 0 ? (
+          sourcesLoading ? (
+            <DashboardSkeleton />
+          ) : (
           <div className="rounded-xl border border-amber-500/30 bg-amber-950/30 p-6 text-sm text-amber-200">
             <p className="font-medium">Chưa tìm thấy DB nào.</p>
             <ul className="mt-2 list-disc space-y-1 text-obsidian-muted">
@@ -293,6 +292,7 @@ export default function DashboardPage() {
               <li>Khi máy khác chạy app, provider card sẽ hiện DB sống của máy đó</li>
             </ul>
           </div>
+          )
         ) : (
           <>
             {error ? (
@@ -303,34 +303,38 @@ export default function DashboardPage() {
 
             {/* ===================== KPI ===================== */}
             <section aria-label="Tổng quan Token và Yêu Cầu">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                 <KpiCard
                   label="Input"
                   accent="emerald"
                   icon={<ArrowDownLeft className="w-3.5 h-3.5 text-accent-emerald" />}
                   cap="Prompt gốc từ sessions"
-                  parsed={totals ? fmtSplit(totals.fresh) : { num: '—', unit: '' }}
+                  value={totals?.fresh ?? 0}
+                  ready={!!totals}
                 />
                 <KpiCard
                   label="Input Cache"
                   accent="amber"
                   icon={<Database className="w-3.5 h-3.5 text-accent-amber" />}
                   cap={cachePct > 0 ? `Tiết kiệm chi phí cache (${cachePct}%)` : 'Phần serve từ prompt cache'}
-                  parsed={totals ? fmtSplit(totals.cache) : { num: '—', unit: '' }}
+                  value={totals?.cache ?? 0}
+                  ready={!!totals}
                 />
                 <KpiCard
                   label="Output"
                   accent="cyan"
                   icon={<ArrowUpRight className="w-3.5 h-3.5 text-accent-cyan" />}
                   cap="Token hoàn thành sinh ra"
-                  parsed={totals ? fmtSplit(totals.out) : { num: '—', unit: '' }}
+                  value={totals?.out ?? 0}
+                  ready={!!totals}
                 />
                 <KpiCard
                   label="Thinking"
                   accent="violet"
                   icon={<Sparkles className="w-3.5 h-3.5 text-accent-violetbright" />}
                   cap="Reasoning tokens nội tại"
-                  parsed={totals ? fmtSplit(totals.reas) : { num: '—', unit: '' }}
+                  value={totals?.reas ?? 0}
+                  ready={!!totals}
                 />
               </div>
             </section>
@@ -373,6 +377,9 @@ export default function DashboardPage() {
               </div>
 
               <div className="space-y-2.5">
+                {loading && sessions.length === 0 ? (
+                  <SessionListSkeleton />
+                ) : null}
                 {pageRows.length === 0 && !loading ? (
                   <p className="py-8 text-center text-sm text-obsidian-muted">
                     Không có phiên nào khớp bộ lọc trong nguồn này.
@@ -400,20 +407,20 @@ export default function DashboardPage() {
                     hoạt động
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
+                    <button 
                       disabled={page === 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="px-2.5 py-1 rounded bg-obsidian-900 border border-obsidian-border hover:bg-obsidian-800 text-obsidian-text disabled:opacity-50"
+                      className="cursor-pointer px-2.5 py-1 rounded bg-obsidian-900 border border-obsidian-border hover:bg-obsidian-800 text-obsidian-text disabled:opacity-50"
                     >
                       Trước
                     </button>
                     {Array.from({ length: pageCount }, (_, i) => i + 1)
                       .slice(Math.max(0, page - 3), Math.max(0, page - 3) + 5)
                       .map((p) => (
-                        <button
+                        <button 
                           key={p}
                           onClick={() => setPage(p)}
-                          className={`px-2 py-1 border border-obsidian-border rounded ${
+                          className={`cursor-pointer px-2 py-1 border border-obsidian-border rounded ${
                             p === page
                               ? 'text-obsidian-text bg-obsidian-800'
                               : 'text-obsidian-muted hover:text-obsidian-text'
@@ -422,10 +429,10 @@ export default function DashboardPage() {
                           {p}
                         </button>
                       ))}
-                    <button
+                    <button 
                       disabled={page === pageCount}
                       onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                      className="px-2.5 py-1 rounded bg-obsidian-900 border border-obsidian-border hover:bg-obsidian-800 text-obsidian-text"
+                      className="cursor-pointer px-2.5 py-1 rounded bg-obsidian-900 border border-obsidian-border hover:bg-obsidian-800 text-obsidian-text"
                     >
                       Tiếp
                     </button>
@@ -436,15 +443,10 @@ export default function DashboardPage() {
           </>
         )}
       </main>
-        {/* SIDEBAR PHẢI: card Ollama — ngang hàng provider bên trái */}
-        <aside className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
-          <OllamaQuota />
-          <CharmQuota />
-        </aside>
       </div>
 
       {/* ===================== FOOTER ===================== */}
-      <footer className="glass-thin mt-auto px-4 lg:px-8 py-4 text-xs font-mono text-obsidian-muted">
+      <footer className="glass-thin shrink-0 px-4 lg:px-8 py-4 text-xs font-mono text-obsidian-muted shadow-2xl">
         <div className="max-w-[1720px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
@@ -515,15 +517,19 @@ function KpiCard({
   accent,
   icon,
   cap,
-  parsed,
+  value,
+  ready,
 }: {
   label: string;
   accent: string;
   icon: React.ReactNode;
   cap: string;
-  parsed: { num: string; unit: string };
+  value: number;
+  ready: boolean;
 }) {
   const a = KPI_ACCENTS[accent] ?? KPI_ACCENTS.plain;
+  const shown = useCountUp(value);
+  const parsed = ready ? fmtSplit(shown) : { num: '—', unit: '' };
   return (
     <div className="glass glass-hover rounded-2xl p-4 relative overflow-hidden group transition-all">
       <div className={`absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r ${a.line}`} />
@@ -562,13 +568,13 @@ function SessionCard({
   onOpenChild: (id: string) => void;
 }) {
   const fresh = Math.max(0, s.inputTokens - s.cacheRead);
-  const models = s.models.slice(0, 2);
+  const lastModel = s.models[0];
 
   return (
     <article
       onClick={onOpen}
       title="Mở chi tiết phiên (panel bên phải)"
-      className="glass glass-hover rounded-2xl p-4 transition-all duration-200 cursor-pointer"
+      className="glass glass-hover relative z-0 hover:z-40 rounded-2xl p-4 transition-all duration-200 cursor-pointer"
     >
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="space-y-2 min-w-0 flex-1">
@@ -577,37 +583,48 @@ function SessionCard({
               {s.title}
             </span>
             {isActive ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-mono bg-emerald-950/70 text-emerald-400 border border-emerald-800/40">
+              <span className="chip-emerald text-[10px] px-1.5 py-0.5 rounded font-mono border">
                 active
               </span>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="inline-flex items-center gap-1 text-obsidian-muted bg-obsidian-950 px-2 py-0.5 rounded border border-obsidian-border">
-              <Folder className="w-3 h-3 text-amber-400" />
+              <Folder className="w-3 h-3 text-accent-amber" />
               <span className="font-mono text-obsidian-text text-[11px]">{projectName(s.directory)}</span>
             </div>
-            {models.map((m) => (
-              <div
-                key={m}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-950/50 text-accent-violetbright border border-violet-800/40 text-[11px] font-mono"
-              >
+            {lastModel ? (
+              <div className="chip-violet inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-mono whitespace-nowrap">
                 <Cpu className="w-3 h-3" />
-                <span>{m}</span>
+                <span>{lastModel}</span>
               </div>
-            ))}
-            {s.models.length > 2 ? (
-              <span className="text-[10px] font-mono text-obsidian-muted px-1 py-0.5 rounded bg-obsidian-800" title={s.models.join(' · ')}>
-                +{s.models.length - 2}
+            ) : null}
+            {s.models.length > 1 ? (
+              <span className="group relative inline-flex">
+                <span className="text-[10px] font-mono text-obsidian-muted px-1.5 py-0.5 rounded bg-obsidian-800 border border-obsidian-border cursor-default">
+                  ...
+                </span>
+                {/* hover: xuống hàng, hiện đủ model dạng chip */}
+                <span className="pointer-events-none absolute left-full top-0 z-30 ml-1.5 hidden flex-col items-start gap-1 whitespace-nowrap rounded-lg border border-obsidian-border bg-obsidian-900/95 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)] group-hover:flex">
+                  {s.models.map((m) => (
+                    <span
+                      key={m}
+                      className="chip-violet inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-mono"
+                    >
+                      <Cpu className="w-3 h-3" />
+                      <span>{m}</span>
+                    </span>
+                  ))}
+                </span>
               </span>
             ) : null}
             {s.agentCount > 0 ? (
-              <button
+              <button 
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggle();
                 }}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-950/40 text-accent-amber border border-amber-800/40 text-[11px] font-mono hover:bg-amber-950/70 transition-colors"
+                className="cursor-pointer chip-amber inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-mono transition-colors hover:brightness-110"
               >
                 <Play className="w-2.5 h-2.5 fill-current" />
                 <span>{s.agentCount} task trong phiên</span>
@@ -622,13 +639,13 @@ function SessionCard({
           {expanded && s.children && s.children.length > 0 ? (
             <div className="space-y-1 border-l-2 border-violet-800/40 pl-3 py-1 mt-1">
               {s.children.map((c) => (
-                <button
+                <button 
                   key={c.id}
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenChild(c.id);
                   }}
-                  className="w-full flex items-center gap-2 rounded-md bg-obsidian-950 px-2 py-1 hover:bg-obsidian-800 text-[11px] text-left"
+                  className="cursor-pointer w-full flex items-center gap-2 rounded-md bg-obsidian-950 px-2 py-1 hover:bg-obsidian-800 text-[11px] text-left"
                   title={c.title}
                 >
                   <span className="min-w-0 truncate text-obsidian-text">↳ {c.title}</span>
@@ -651,23 +668,23 @@ function SessionCard({
             <Metric label="Reas" tone="text-accent-violetbright" value={fmtSplit(s.reasoningTokens)} />
           </div>
           <div className="flex items-center gap-1 pl-2 border-l border-obsidian-border">
-            <button
+            <button 
               onClick={(e) => {
                 e.stopPropagation();
                 onCopy(s.id);
               }}
               title="Sao chép Session ID"
-              className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
+              className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
             >
               <Terminal className="w-4 h-4" />
             </button>
-            <button
+            <button 
               onClick={(e) => {
                 e.stopPropagation();
                 onOpen();
               }}
               title="Chi tiết phiên (panel)"
-              className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
+              className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
             </button>

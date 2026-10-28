@@ -46,15 +46,14 @@ const fmtDurEn = (ms: number): string => {
   const d = Math.floor(sec / 86_400);
   const h = Math.floor((sec % 86_400) / 3_600);
   const m = Math.floor((sec % 3_600) / 60);
-  const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`;
-  if (d > 0) return `${plural(d, 'day')}${h > 0 ? ` ${plural(h, 'hour')}` : ''}`;
-  if (h > 0) return `${plural(h, 'hour')}${m > 0 ? ` ${plural(m, 'minute')}` : ''}`;
-  return plural(Math.max(1, m), 'minute');
+  if (d > 0) return `${d} ngày${h > 0 ? ` ${h} giờ` : ''}`;
+  if (h > 0) return `${h} giờ${m > 0 ? ` ${m} phút` : ''}`;
+  return `${Math.max(1, m)} phút`;
 };
 
 const usd = (v: number): string => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 
-const RING_R = 34;
+const RING_R = 19;
 const RING_C = 2 * Math.PI * RING_R;
 
 export function OllamaQuota() {
@@ -121,40 +120,38 @@ export function OllamaQuota() {
   const cred = data?.kind === 'credits' ? data.credits : undefined;
 
   return (
-    <div ref={wrapRef} className="relative flex justify-end">
-      {/* ===================== RING NGOÀI + NÚT KÍNH CHỈ CHỨA ICON ===================== */}
-      <div className="relative h-20 w-20">
-        {/* ring %5h nằm NGOÀI nút — giữa ring và kính là nền web (tách rời) */}
-        <svg viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-          <circle cx="40" cy="40" r={RING_R} fill="none" strokeWidth="6" stroke="#ffffff" />
-          {ring > 0 ? (
-            <circle
-              cx="40"
-              cy="40"
-              r={RING_R}
-              fill="none"
-              stroke={ringColor(ring)}
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
-            />
-          ) : null}
-        </svg>
-        {/* nút kính chỉ chứa icon */}
-        <button
-          onClick={() => setOpen((v) => !v)}
-          title={
-            usedPct === null
-              ? 'Ollama — Hạn mức'
-              : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
-          }
-          aria-label="Hạn mức Ollama"
-          className={`absolute inset-0 m-auto grid h-12 w-12 place-items-center rounded-full glass transition-all hover:bg-white/5 ${
-            open ? 'ring-1 ring-accent-violet/50' : ''
-          }`}
-        >
+    <div ref={wrapRef} className="relative">
+      {/* ===================== NÚT TRÒN: ring %5h nằm TRONG avatar quanh logo ===================== */}
+      <button 
+        onClick={() => setOpen((v) => !v)}
+        title={
+          usedPct === null
+            ? 'Ollama — Hạn mức'
+            : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
+        }
+        aria-label="Hạn mức Ollama"
+        className={`cursor-pointer relative h-12 w-12 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
+          open ? 'ring-1 ring-accent-violet/50' : ''
+        }`}
+      >
+        <span className="relative h-12 w-12 grid place-items-center">
+          <svg viewBox="0 0 48 48" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="24" cy="24" r={RING_R} fill="none" strokeWidth="5" stroke="#ffffff" />
+            {ring > 0 ? (
+              <circle
+                cx="24"
+                cy="24"
+                r={RING_R}
+                fill="none"
+                stroke={ringColor(ring)}
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
+              />
+            ) : null}
+          </svg>
           <span
-            className="h-9 w-9 bg-obsidian-text"
+            className="h-7 w-7 bg-obsidian-text"
             style={{
               WebkitMaskImage: 'url(/brands/ollama.svg)',
               maskImage: 'url(/brands/ollama.svg)',
@@ -166,32 +163,32 @@ export function OllamaQuota() {
               maskPosition: 'center',
             }}
           />
-        </button>
-      </div>
+        </span>
+      </button>
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
       {open ? (
-        <div className="absolute right-0 top-full mt-2 z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto glass-strong rounded-2xl border border-obsidian-border p-5 shadow-2xl">
+        <div className="absolute right-0 top-0 mr-[72px] z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto rounded-2xl border border-obsidian-border bg-obsidian-900/95 backdrop-blur-2xl p-5 shadow-[0_24px_70px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/5">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
               <img src="/brands/ollama.svg" alt="" className="h-5 w-5 rounded bg-black p-0.5" />
               <span className="text-sm font-bold text-obsidian-text">Ollama — Hạn mức</span>
             </div>
             <div className="flex items-center gap-0.5">
-              <button
+              <button 
                 onClick={() => {
                   setLoading(true);
                   void load().finally(() => setLoading(false));
                 }}
                 title="Làm mới ngay"
-                className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
+                className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
-              <button
+              <button 
                 onClick={() => setOpen(false)}
                 title="Đóng"
-                className="p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
+                className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -205,7 +202,7 @@ export function OllamaQuota() {
               Chưa cấu hình API key. Thêm vào <code className="font-mono text-obsidian-text">.env</code>:
               <pre className="mt-1.5 font-mono text-[10px] bg-obsidian-950 rounded px-2 py-1.5 text-obsidian-text overflow-x-auto">OLLAMA_API_KEY=…</pre>
               Lấy key tại{' '}
-              <a href="https://ollama.com/settings/keys" target="_blank" rel="noreferrer" className="text-accent-cyan hover:underline inline-flex items-center gap-0.5">
+              <a href="https://ollama.com/settings/keys" target="_blank" rel="noreferrer" className=" cursor-pointer text-accent-cyan hover:underline inline-flex items-center gap-0.5">
                 ollama.com/settings/keys <ExternalLink className="w-3 h-3" />
               </a>
             </div>
@@ -213,12 +210,7 @@ export function OllamaQuota() {
             <div className="mt-4 rounded-lg bg-red-950/50 border border-red-900/60 px-3 py-2 text-xs text-red-300">{data.error}</div>
           ) : data ? (
             <div className="mt-3">
-              <h3 className="text-[22px] leading-tight font-semibold text-obsidian-text">Cloud usage</h3>
-              <p className="text-xs text-obsidian-muted mt-0.5 mb-4">
-                Cloud models and capabilities such as web search consume usage.
-              </p>
-
-              {/* ---- Gói credits mới (USD) ---- */}
+                            {/* ---- Gói credits mới (USD) ---- */}
               {cred ? (
                 <WindowBlock
                   title="Credit trong kỳ"
@@ -230,7 +222,7 @@ export function OllamaQuota() {
               {/* ---- Cửa sổ 5 giờ + tuần (như trang ollama.com) ---- */}
               {data.session ? (
                 <WindowBlock
-                  title="Session usage"
+                  title="Dùng trong phiên (5 giờ)"
                   usedPct={data.session.usedPct}
                   resets={data.session.resetsAt ? new Date(data.session.resetsAt).getTime() - now : nextSessionResetMs(now) - now}
                   models={data.session.models}
@@ -239,14 +231,14 @@ export function OllamaQuota() {
 
               {data.weekly ? (
                 <WindowBlock
-                  title="Weekly usage"
+                  title="Dùng trong tuần"
                   usedPct={data.weekly.usedPct}
                   resets={data.weekly.resetsAt ? new Date(data.weekly.resetsAt).getTime() - now : nextWeeklyResetMs(now) - now}
                   models={data.weekly.models}
                 />
               ) : null}
 
-              {data.weekly?.models?.length ? <ModelsList title="Models used this week" models={data.weekly.models} /> : null}
+              {data.weekly?.models?.length ? <ModelsList title="Model đã dùng trong tuần" models={data.weekly.models} /> : null}
 
               {data.purchasedUsd && data.purchasedUsd > 0 ? (
                 <div className="mt-2 flex items-center gap-1.5">
@@ -259,7 +251,7 @@ export function OllamaQuota() {
               {/* ---- Tổng 7 ngày ---- */}
               {data.requests7d !== undefined ? (
                 <div className="mt-4 pt-4 border-t border-obsidian-border/60">
-                  <p className="text-[10px] uppercase tracking-wider text-obsidian-muted">Requests (7d)</p>
+                  <p className="text-[10px] uppercase tracking-wider text-obsidian-muted">Request 7 ngày</p>
                   <p className="text-[13px] text-obsidian-text mt-0.5">{fmtInt(data.requests7d)} requests</p>
                 </div>
               ) : null}
@@ -268,8 +260,8 @@ export function OllamaQuota() {
                 <p className="mt-3 text-[10px] text-amber-400/90 font-mono">{data.errors.join(' · ')}</p>
               ) : null}
               <p className="mt-2 text-[10px] text-obsidian-muted/80 font-mono flex items-center justify-between">
-                <span>Server cache 60s {data.fetchedAt ? `· cập nhật ${new Date(data.fetchedAt).toLocaleTimeString('vi-VN')}` : ''}</span>
-                <a href="https://ollama.com/settings/usage" target="_blank" rel="noreferrer" className="text-accent-cyan hover:underline inline-flex items-center gap-0.5">
+                <span>Cache server 60s {data.fetchedAt ? `· cập nhật ${new Date(data.fetchedAt).toLocaleTimeString('vi-VN')}` : ''}</span>
+                <a href="https://ollama.com/settings/usage" target="_blank" rel="noreferrer" className=" cursor-pointer text-accent-cyan hover:underline inline-flex items-center gap-0.5">
                   chi tiết <ExternalLink className="w-3 h-3" />
                 </a>
               </p>
@@ -302,7 +294,7 @@ export function WindowBlock({
     <div className="mb-5">
       <div className="flex items-baseline justify-between">
         <span className="text-sm font-semibold text-obsidian-text">{title}</span>
-        <span className="text-sm text-obsidian-text">{right ?? `${clamped.toFixed(1)}% used`}</span>
+        <span className="text-sm text-obsidian-text">{right ?? `${clamped.toFixed(1)}% đã dùng`}</span>
       </div>
       <div className="mt-1.5 h-1.5 rounded-full bg-obsidian-800 overflow-hidden">
         {clamped > 0 ? (
@@ -321,7 +313,7 @@ export function WindowBlock({
           </div>
         ) : null}
       </div>
-      {resets !== undefined ? <p className="mt-1.5 text-xs text-obsidian-muted">Resets in {fmtDurEn(resets)}.</p> : null}
+      {resets !== undefined ? <p className="mt-1.5 text-xs text-obsidian-muted">Đặt lại sau {fmtDurEn(resets)}.</p> : null}
     </div>
   );
 }
@@ -338,7 +330,7 @@ function ModelsList({ title, models }: { title: string; models: OllamaModelUse[]
             <span className="min-w-0 flex-1 truncate text-obsidian-text" title={m.name}>
               {m.name}
             </span>
-            <span className="font-mono text-xs text-obsidian-muted whitespace-nowrap">{fmtInt(m.requestCount)} requests</span>
+            <span className="font-mono text-xs text-obsidian-muted whitespace-nowrap">{fmtInt(m.requestCount)} request</span>
           </li>
         ))}
       </ul>
