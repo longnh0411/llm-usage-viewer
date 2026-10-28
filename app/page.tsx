@@ -237,6 +237,7 @@ export default function DashboardPage() {
               <span>Xuất JSON</span>
             </button>
 
+            <OllamaQuota />
             <ThemeToggle />
             <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-obsidian-750 to-obsidian-700 border border-obsidian-border flex items-center justify-center font-mono text-xs font-semibold text-white ml-1">
               N
@@ -470,7 +471,6 @@ export default function DashboardPage() {
       />
 
       {/* ===================== HẠN MỨC OLLAMA (float) ===================== */}
-      <OllamaQuota />
     </div>
   );
 }
