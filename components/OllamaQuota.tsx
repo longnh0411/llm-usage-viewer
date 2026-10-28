@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ExternalLink, RefreshCw, X } from 'lucide-react';
+import { ExternalLink, RefreshCw, X } from 'lucide-react';
 import { fmtInt } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
 import type { OllamaModelUse, OllamaQuotaSnapshot } from '@/lib/types-ollama';
@@ -119,24 +119,22 @@ export function OllamaQuota() {
   const ring = usedPct ?? 0;
   const cred = data?.kind === 'credits' ? data.credits : undefined;
 
-  const weeklyPct = data?.weekly?.usedPct;
   return (
     <div ref={wrapRef} className="relative">
-      {/* ===================== CARD (ngang hàng provider, cột trái) ===================== */}
+      {/* ===================== NÚT TRÒN: donut %5h + logo, KHÔNG text/dropdown ===================== */}
       <button
         onClick={() => setOpen((v) => !v)}
         title={
           usedPct === null
             ? 'Ollama — Hạn mức'
-            : `Ollama — Session usage ${usedPct.toFixed(1)}% used (bấm để xem chi tiết)`
+            : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
         }
         aria-label="Hạn mức Ollama"
-        className={`glass w-full flex items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left transition-all hover:bg-white/5 ${
+        className={`relative h-11 w-11 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
           open ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
-        {/* vòng donut % session 5h + logo */}
-        <span className="relative h-9 w-9 shrink-0 grid place-items-center">
+        <span className="relative h-11 w-11 grid place-items-center">
           <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
             <circle cx="18" cy="18" r={RING_R} fill="none" strokeWidth="2.5" className="text-obsidian-750/70" stroke="currentColor" />
             {ring > 0 ? (
@@ -152,9 +150,8 @@ export function OllamaQuota() {
               />
             ) : null}
           </svg>
-          {/* logo Ollama thật — mask để đổi màu theo theme */}
           <span
-            className="h-[18px] w-[18px] bg-obsidian-text"
+            className="h-[20px] w-[20px] bg-obsidian-text"
             style={{
               WebkitMaskImage: 'url(/brands/ollama.svg)',
               maskImage: 'url(/brands/ollama.svg)',
@@ -167,15 +164,6 @@ export function OllamaQuota() {
             }}
           />
         </span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm font-semibold text-obsidian-text truncate">Ollama</span>
-          <span className="block text-[10px] font-mono text-obsidian-muted truncate">
-            {usedPct === null
-              ? 'hạn mức cloud'
-              : `${usedPct.toFixed(1)}% session${weeklyPct != null ? ` · ${weeklyPct.toFixed(1)}% tuần` : ''}`}
-          </span>
-        </span>
-        <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-obsidian-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
