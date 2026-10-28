@@ -53,7 +53,7 @@ const fmtDurEn = (ms: number): string => {
 
 const usd = (v: number): string => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 
-const RING_R = 27;
+const RING_R = 31;
 const RING_C = 2 * Math.PI * RING_R;
 
 export function OllamaQuota() {
@@ -130,21 +130,21 @@ export function OllamaQuota() {
             : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
         }
         aria-label="Hạn mức Ollama"
-        className={`relative h-16 w-16 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
+        className={`relative h-20 w-20 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
           open ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
-        <span className="relative h-16 w-16 grid place-items-center">
-          <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="32" cy="32" r={RING_R} fill="none" strokeWidth="6" className="text-obsidian-750/70" stroke="currentColor" />
+        <span className="relative h-20 w-20 grid place-items-center">
+          <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="40" cy="40" r={RING_R} fill="none" strokeWidth="7" className="text-obsidian-750/70" stroke="currentColor" />
             {ring > 0 ? (
               <circle
-                cx="32"
-                cy="32"
+                cx="40"
+                cy="40"
                 r={RING_R}
                 fill="none"
                 stroke={ringColor(ring)}
-                strokeWidth="6"
+                strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
               />
