@@ -81,7 +81,7 @@ export function CharmQuota() {
       {/* RING NGOÀI + nút kính chỉ chứa logo */}
       <div className="relative h-20 w-20">
         <svg viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-          <circle cx="40" cy="40" r={RING_R} fill="none" strokeWidth="6" stroke="var(--c-page-bg)" />
+          <circle cx="40" cy="40" r={RING_R} fill="none" strokeWidth="6" stroke="#ffffff" />
           {ring > 0 ? (
             <circle
               cx="40"
