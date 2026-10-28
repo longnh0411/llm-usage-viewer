@@ -37,7 +37,7 @@ npm run build && npm start   # http://127.0.0.1:3111
 Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR` trong `.env`.
 
 - Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN (`-H 127.0.0.1` trong script `dev`/`start`).
-- Copy `.env.example` thành `.env` và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
+- Tạo file `.env` (đã gitignore) cùng thư mục repo và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
   - Linux/macOS: `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
   - Windows: `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
 - `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
@@ -109,7 +109,7 @@ windows-tray/           # tray icon Windows: tự start server khi bật máy, c
 start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
 scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
 tray/                   # AppIndicator icon thanh trên cùng (Ubuntu/GNOME) + icon
-.env.example
+.env                    # cấu hình máy (gitignore) — MACHINE_LABEL, *_API_KEY…
 ```
 
 ## Lưu ý & bẫy
