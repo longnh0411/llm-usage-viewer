@@ -136,7 +136,7 @@ export function OllamaQuota() {
       >
         <span className="relative h-16 w-16 grid place-items-center">
           <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="32" cy="32" r={RING_R} fill="none" strokeWidth="3" className="text-obsidian-750/70" stroke="currentColor" />
+            <circle cx="32" cy="32" r={RING_R} fill="none" strokeWidth="6" className="text-obsidian-750/70" stroke="currentColor" />
             {ring > 0 ? (
               <circle
                 cx="32"
@@ -144,7 +144,7 @@ export function OllamaQuota() {
                 r={RING_R}
                 fill="none"
                 stroke={ringColor(ring)}
-                strokeWidth="3"
+                strokeWidth="6"
                 strokeLinecap="round"
                 strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
               />
