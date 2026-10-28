@@ -250,7 +250,6 @@ export default function DashboardPage() {
         <div className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
           <ProviderNav sources={sources} source={source} onSelect={setSource} className="hidden lg:block" />
           <ProviderNav sources={sources} source={source} onSelect={setSource} variant="top" className="lg:hidden" />
-          <OllamaQuota />
         </div>
         <main className="flex-1 min-w-0 space-y-6 lg:pt-0">
         {/* ===================== FILTER BAR ===================== */}
@@ -436,6 +435,10 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+        {/* SIDEBAR PHẢI: card Ollama — ngang hàng provider bên trái */}
+        <aside className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
+          <OllamaQuota />
+        </aside>
       </div>
 
       {/* ===================== FOOTER ===================== */}

@@ -121,7 +121,7 @@ export function OllamaQuota() {
 
   const weeklyPct = data?.weekly?.usedPct;
   return (
-    <div ref={wrapRef} className="relative mt-3">
+    <div ref={wrapRef} className="relative">
       {/* ===================== CARD (ngang hàng provider, cột trái) ===================== */}
       <button
         onClick={() => setOpen((v) => !v)}
@@ -180,7 +180,7 @@ export function OllamaQuota() {
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
       {open ? (
-        <div className="absolute left-0 top-full mt-2 z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto glass-strong rounded-2xl border border-obsidian-border p-5 shadow-2xl">
+        <div className="absolute right-0 top-full mt-2 z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto glass-strong rounded-2xl border border-obsidian-border p-5 shadow-2xl">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
               <img src="/brands/ollama.svg" alt="" className="h-5 w-5 rounded bg-black p-0.5" />
