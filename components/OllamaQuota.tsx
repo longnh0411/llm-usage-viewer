@@ -53,7 +53,7 @@ const fmtDurEn = (ms: number): string => {
 
 const usd = (v: number): string => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 
-const RING_R = 15;
+const RING_R = 27;
 const RING_C = 2 * Math.PI * RING_R;
 
 export function OllamaQuota() {
@@ -135,16 +135,16 @@ export function OllamaQuota() {
         }`}
       >
         <span className="relative h-16 w-16 grid place-items-center">
-          <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="18" cy="18" r={RING_R} fill="none" strokeWidth="2.5" className="text-obsidian-750/70" stroke="currentColor" />
+          <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="32" cy="32" r={RING_R} fill="none" strokeWidth="3" className="text-obsidian-750/70" stroke="currentColor" />
             {ring > 0 ? (
               <circle
-                cx="18"
-                cy="18"
+                cx="32"
+                cy="32"
                 r={RING_R}
                 fill="none"
                 stroke={ringColor(ring)}
-                strokeWidth="2.5"
+                strokeWidth="3"
                 strokeLinecap="round"
                 strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
               />
