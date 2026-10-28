@@ -113,43 +113,43 @@ export function getOllamaQuotaSnapshot(): Promise<OllamaQuotaSnapshot> {
       errors.push(`balance: ${e instanceof Error ? e.message : String(e)}`);
     }
 
-    // ---- usage bare: session/weekly % dùng + models theo cửa sổ ----
-    let session: OllamaWindowUse | undefined;
-    let weekly: OllamaWindowUse | undefined;
+    // ---- models theo tuần (API chỉ hỗ trợ range 24h/7d/30d; group_by=model) ----
+    // Session models không có endpoint → dùng chung tỉ lệ model tuần để chia đoạn bar.
+    let weeklyModels: OllamaModelUse[] = [];
+    let requests7d: number | undefined;
     try {
-      const u = (await ollamaGet('/api/usage', key)) as {
-        limits?: {
-          session?: { usage?: unknown; models?: Array<{ name?: unknown; request_count?: unknown }> };
-          weekly?: { usage?: unknown; models?: Array<{ name?: unknown; request_count?: unknown }> };
+      const seven = (await ollamaGet('/api/usage?range=7d&group_by=model', key)) as {
+        totals?: {
+          request_count?: unknown;
+          groups?: Array<{ model?: unknown; request_count?: unknown }>;
         };
       };
-      const mapModels = (list?: Array<{ name?: unknown; request_count?: unknown }>): OllamaModelUse[] =>
-        (list ?? [])
-          .map((m) => ({ name: typeof m.name === 'string' ? m.name : '—', requestCount: num(m.request_count) ?? 0 }))
-          .sort((a, z) => z.requestCount - a.requestCount);
-      const usedOf = (win?: { usage?: unknown }): number | undefined => {
-        const v = num(win?.usage);
-        return v === undefined ? undefined : Math.round(Math.min(1, Math.max(0, v)) * 100);
-      };
-      if (u.limits?.session || u.limits?.weekly) {
-        const sessionUsed = usedOf(u.limits.session) ?? legacySessionPctUsed;
-        const weeklyUsed = usedOf(u.limits.weekly) ?? legacyWeeklyPctUsed;
-        if (sessionUsed !== undefined)
-          session = { usedPct: sessionUsed, resetsAt: sessionResetAt, models: mapModels(u.limits.session?.models) };
-        if (weeklyUsed !== undefined)
-          weekly = { usedPct: weeklyUsed, resetsAt: weeklyResetAt, models: mapModels(u.limits.weekly?.models) };
-      }
+      requests7d = num(seven.totals?.request_count);
+      weeklyModels = (seven.totals?.groups ?? [])
+        .map((g) => ({
+          name: typeof g.model === 'string' ? g.model : '—',
+          requestCount: num(g.request_count) ?? 0,
+        }))
+        .sort((a, z) => z.requestCount - a.requestCount);
     } catch (e) {
       errors.push(`usage: ${e instanceof Error ? e.message : String(e)}`);
     }
 
-    // ---- usage 7d: tổng request ----
-    let requests7d: number | undefined;
-    try {
-      const seven = (await ollamaGet('/api/usage?range=7d', key)) as { totals?: Record<string, unknown> };
-      requests7d = num(seven.totals?.request_count);
-    } catch (e) {
-      errors.push(`usage 7d: ${e instanceof Error ? e.message : String(e)}`);
+    let session: OllamaWindowUse | undefined;
+    let weekly: OllamaWindowUse | undefined;
+    if (legacySessionPctUsed !== undefined) {
+      session = {
+        usedPct: Math.round(legacySessionPctUsed * 10) / 10,
+        resetsAt: sessionResetAt,
+        models: weeklyModels,
+      };
+    }
+    if (legacyWeeklyPctUsed !== undefined) {
+      weekly = {
+        usedPct: Math.round(legacyWeeklyPctUsed * 10) / 10,
+        resetsAt: weeklyResetAt,
+        models: weeklyModels,
+      };
     }
 
     const usable = kind !== undefined || session !== undefined || weekly !== undefined || requests7d !== undefined;

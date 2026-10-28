@@ -48,8 +48,21 @@ const fmtDur = (ms: number): string => {
 
 const usd = (v: number): string => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 
-/** Điểm bullet theo mockup: xanh lam, xen 1 vỏi tím */
-const dotBg = (i: number): string => (i % 3 === 2 ? 'bg-accent-violet' : 'bg-cyan-400');
+/** Palette đoạn bar/legend — giống trang ollama.com (xanh dương, chàm, tím, đỏ…) */
+const MODEL_COLORS = ['#3b82f6', '#6366f1', '#8b5cf6', '#f43f5e', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#84cc16', '#f97316'];
+const colorOf = (i: number): string => MODEL_COLORS[i % MODEL_COLORS.length];
+
+/** "Resets in 23 minutes." kiểu ollama.com */
+const fmtDurEn = (ms: number): string => {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const d = Math.floor(sec / 86_400);
+  const h = Math.floor((sec % 86_400) / 3_600);
+  const m = Math.floor((sec % 3_600) / 60);
+  const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (d > 0) return `${plural(d, 'day')}${h > 0 ? ` ${plural(h, 'hour')}` : ''}`;
+  if (h > 0) return `${plural(h, 'hour')}${m > 0 ? ` ${plural(m, 'minute')}` : ''}`;
+  return plural(Math.max(1, m), 'minute');
+};
 
 export function OllamaQuota() {
   const [open, setOpen] = useState(false);
@@ -116,7 +129,7 @@ export function OllamaQuota() {
       <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2.5">
         {/* ===================== POPUP ===================== */}
         {open ? (
-          <div className="glass-strong w-[420px] max-h-[76vh] overflow-y-auto rounded-2xl border border-obsidian-border p-5 shadow-2xl">
+          <div className="glass-strong w-[460px] max-h-[80vh] overflow-y-auto rounded-2xl border border-obsidian-border p-5 shadow-2xl">
             <div className="flex items-center justify-between -m-1 mb-2">
               <div className="flex items-center gap-2">
                 <img src="/brands/ollama.svg" alt="" className="h-5 w-5 rounded" />
@@ -158,6 +171,11 @@ export function OllamaQuota() {
               <div className="mt-4 rounded-lg bg-red-950/50 border border-red-900/60 px-3 py-2 text-xs text-red-300">{data.error}</div>
             ) : data ? (
               <div className="mt-3">
+                <h3 className="text-[22px] leading-tight font-semibold text-obsidian-text">Cloud usage</h3>
+                <p className="text-xs text-obsidian-muted mt-0.5 mb-4">
+                  Cloud models and capabilities such as web search consume usage.
+                </p>
+
                 {/* ---- Gói credits mới (USD) ---- */}
                 {cred ? (
                   <WindowBlock
@@ -173,15 +191,16 @@ export function OllamaQuota() {
                     title="Session usage"
                     usedPct={data.session.usedPct}
                     resets={data.session.resetsAt ? new Date(data.session.resetsAt).getTime() - now : nextSessionResetMs(now) - now}
+                    models={data.session.models}
                   />
                 ) : null}
-                {data.session?.models?.length ? <ModelsList title="Models used this session" models={data.session.models} /> : null}
 
                 {data.weekly ? (
                   <WindowBlock
                     title="Weekly usage"
                     usedPct={data.weekly.usedPct}
                     resets={data.weekly.resetsAt ? new Date(data.weekly.resetsAt).getTime() - now : nextWeeklyResetMs(now) - now}
+                    models={data.weekly.models}
                   />
                 ) : null}
                 {data.weekly?.models?.length ? <ModelsList title="Models used this week" models={data.weekly.models} /> : null}
@@ -230,53 +249,68 @@ export function OllamaQuota() {
   );
 }
 
-/** Khối 1 cửa sổ: tiêu đề + %dùng bên phải + bar + "Resets in …" */
+/** Khối 1 cửa sổ kiểu ollama.com: label + "x.x% used" phải, bar chia đoạn theo model, "Resets in …". */
 function WindowBlock({
   title,
   usedPct,
   resets,
   right,
+  models,
 }: {
   title: string;
   usedPct: number;
   /** số ms còn tới reset */
   resets?: number;
   right?: string;
+  models?: OllamaModelUse[];
 }) {
+  const clamped = Math.min(100, Math.max(0, usedPct));
+  const total = (models ?? []).reduce((a, m) => a + m.requestCount, 0);
   return (
-    <div className="mb-4">
+    <div className="mb-5">
       <div className="flex items-baseline justify-between">
         <span className="text-sm font-semibold text-obsidian-text">{title}</span>
-        <span className="text-sm text-obsidian-text">{right ?? `${Math.round(usedPct)}% used`}</span>
+        <span className="text-sm text-obsidian-text">{right ?? `${clamped.toFixed(1)}% used`}</span>
       </div>
-      <div className="mt-1.5 h-[5px] rounded-full bg-obsidian-800 overflow-hidden">
-        <div
-          className="h-full rounded-full bg-accent-violet"
-          style={{ width: `${Math.min(100, Math.max(0, usedPct))}%` }}
-        >
-          {usedPct > 0 ? <span className="block float-right h-full w-[5px] bg-accent-cyan rounded-full" /> : null}
-        </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-obsidian-800 overflow-hidden">
+        {clamped > 0 ? (
+          <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${clamped}%` }}>
+            {models && models.length > 0 && total > 0 ? (
+              models.map((m, i) => (
+                <span
+                  key={m.name}
+                  className="h-full"
+                  style={{ width: `${(m.requestCount / total) * 100}%`, backgroundColor: colorOf(i) }}
+                />
+              ))
+            ) : (
+              <span className="h-full w-full" style={{ backgroundColor: colorOf(0) }} />
+            )}
+          </div>
+        ) : null}
       </div>
       {resets !== undefined ? (
-        <p className="mt-1.5 text-[11px] text-obsidian-muted">Resets in {fmtDur(resets)}.</p>
+        <p className="mt-1.5 text-xs text-obsidian-muted">Resets in {fmtDurEn(resets)}.</p>
       ) : null}
     </div>
   );
 }
 
-/** Danh sách model theo cửa sổ: bullet + tên trái, số request phải */
+/** "Models used this week": ô màu + tên model trái, số request phải (kiểu ollama.com). */
 function ModelsList({ title, models }: { title: string; models: OllamaModelUse[] }) {
   return (
-    <div className="mb-4">
-      <p className="text-[10px] uppercase tracking-wider text-obsidian-muted">{title}</p>
-      <ul className="mt-1.5 space-y-1">
+    <div className="mb-5">
+      <p className="text-xs text-obsidian-muted">{title}</p>
+      <ul className="mt-2 space-y-1.5">
         {models.map((m, i) => (
           <li key={m.name} className="flex items-center gap-2 text-[13px]">
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotBg(i)}`} />
+            <span className="w-2 h-2 rounded-[2px] shrink-0" style={{ backgroundColor: colorOf(i) }} />
             <span className="min-w-0 flex-1 truncate text-obsidian-text" title={m.name}>
               {m.name}
             </span>
-            <span className="font-mono text-obsidian-text/90 whitespace-nowrap">{fmtInt(m.requestCount)} requests</span>
+            <span className="font-mono text-xs text-obsidian-muted whitespace-nowrap">
+              {fmtInt(m.requestCount)} requests
+            </span>
           </li>
         ))}
       </ul>
