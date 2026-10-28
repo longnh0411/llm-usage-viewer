@@ -130,11 +130,11 @@ export function OllamaQuota() {
             : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
         }
         aria-label="Hạn mức Ollama"
-        className={`relative h-12 w-12 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
+        className={`relative h-16 w-16 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
           open ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
-        <span className="relative h-12 w-12 grid place-items-center">
+        <span className="relative h-16 w-16 grid place-items-center">
           <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
             <circle cx="18" cy="18" r={RING_R} fill="none" strokeWidth="2.5" className="text-obsidian-750/70" stroke="currentColor" />
             {ring > 0 ? (
@@ -151,7 +151,7 @@ export function OllamaQuota() {
             ) : null}
           </svg>
           <span
-            className="h-[30px] w-[30px] bg-obsidian-text"
+            className="h-[44px] w-[44px] bg-obsidian-text"
             style={{
               WebkitMaskImage: 'url(/brands/ollama.svg)',
               maskImage: 'url(/brands/ollama.svg)',
