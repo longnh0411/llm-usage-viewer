@@ -25,6 +25,7 @@ const nextWeeklyResetMs = (now: number): number => now + (WEEK_MS - ((now - WEEK
 /** Palette đoạn bar/legend — giống trang ollama.com */
 const MODEL_COLORS = ['#3b82f6', '#6366f1', '#8b5cf6', '#f43f5e', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#84cc16', '#f97316'];
 const colorOf = (i: number): string => MODEL_COLORS[i % MODEL_COLORS.length];
+export { ringColor, fmtDurEn };
 
 /** % đã dùng cửa sổ 5h (hoặc credits nếu gói mới) — cho vòng donut */
 const sessionUsedPct = (q: OllamaQuotaSnapshot | null): number | null => {
@@ -281,7 +282,7 @@ export function OllamaQuota() {
 }
 
 /** Khối 1 cửa sổ kiểu ollama.com: label + "x.x% used" phải, bar chia đoạn theo model, "Resets in …". */
-function WindowBlock({
+export function WindowBlock({
   title,
   usedPct,
   resets,

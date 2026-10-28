@@ -25,6 +25,7 @@ import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SessionDrawer } from '@/components/SessionDrawer';
 import { OllamaQuota } from '@/components/OllamaQuota';
+import { CharmQuota } from '@/components/CharmQuota';
 import type { DailyTotals } from '@/components/DailyChart';
 import { fmtInt, fmtRelative, fmtSourceBytes } from '@/lib/format';
 
@@ -438,6 +439,7 @@ export default function DashboardPage() {
         {/* SIDEBAR PHẢI: card Ollama — ngang hàng provider bên trái */}
         <aside className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px]">
           <OllamaQuota />
+          <CharmQuota />
         </aside>
       </div>
 

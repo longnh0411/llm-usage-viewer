@@ -17,7 +17,7 @@ for f in $staged; do
 done
 
 # quét giá trị key lộ trong diff staged (bỏ placeholder/mẫu)
-if git diff --cached -U0 | grep -E '^\+.*(OLLAMA_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|API_KEY|TOKEN|SECRET)[[:space:]]*=[[:space:]]*[^<[:space:]]{12,}' >/dev/null; then
+if git diff --cached -U0 | grep -E '^\+' | grep -E '(OLLAMA_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|CHARM_API_KEY|API_KEY|TOKEN|SECRET|KEY)[[:space:]]*=' | grep -vEi '(<|xxx|dán|your|placeholder|…|\.\.\.)' | grep -E '[A-Za-z0-9_-]{16,}' >/dev/null; then
   echo "✖ Phát hiện key/secret trong diff staged — thay bằng placeholder trước khi commit." >&2
   fail=1
 fi
