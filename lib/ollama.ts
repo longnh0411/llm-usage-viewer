@@ -13,6 +13,7 @@ import type {
   OllamaQuotaSnapshot,
   OllamaWindowUse,
 } from './types-ollama';
+import { getProviderKey } from './provider-keys';
 
 const HOST = (process.env.OLLAMA_HOST ?? 'https://ollama.com').replace(/\/+$/, '');
 const CACHE_TTL_MS = 60_000;
@@ -21,9 +22,11 @@ interface Cache {
   snapshot: OllamaQuotaSnapshot | null;
   /** Thời điểm được phép fetch tiếp — sau chu kỳ là +TTL; khi 429 lùi theo Retry-After */
   nextFetchAt: number;
+  /** key đã dùng để lấy snapshot — đổi key thì bỏ cache */
+  keyUsed: string | undefined;
 }
 
-let cache: Cache = { snapshot: null, nextFetchAt: 0 };
+let cache: Cache = { snapshot: null, nextFetchAt: 0, keyUsed: undefined };
 let inflight: Promise<OllamaQuotaSnapshot> | null = null;
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -56,11 +59,12 @@ async function ollamaGet(path: string, key: string): Promise<unknown> {
 /** 1 chu kỳ = 3 request (< 10/phút): balance + usage (bare) + usage 7d. */
 export function getOllamaQuotaSnapshot(): Promise<OllamaQuotaSnapshot> {
   if (inflight) return inflight;
-  if (cache.snapshot && Date.now() < cache.nextFetchAt) return Promise.resolve(cache.snapshot);
+  const key = getProviderKey('ollama');
+  if (cache.snapshot && cache.keyUsed === key && Date.now() < cache.nextFetchAt) return Promise.resolve(cache.snapshot);
 
-  const key = process.env.OLLAMA_API_KEY?.trim();
   if (!key) {
     cache.snapshot = { configured: false };
+    cache.keyUsed = key;
     cache.nextFetchAt = Date.now() + CACHE_TTL_MS;
     return Promise.resolve(cache.snapshot);
   }
@@ -167,6 +171,7 @@ export function getOllamaQuotaSnapshot(): Promise<OllamaQuotaSnapshot> {
         }
       : { configured: true, error: errors.join(' · ') || 'Không lấy được hạn mức' };
     cache.snapshot = snapshot;
+    cache.keyUsed = key;
     cache.nextFetchAt = Math.max(cache.nextFetchAt, Date.now() + CACHE_TTL_MS);
     return snapshot;
   })();

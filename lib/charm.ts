@@ -7,6 +7,7 @@
  * Giới hạn rate không ghi rõ → cache 60s + single-flight (cùng pattern lib/ollama).
  */
 import type { CharmQuotaSnapshot } from './types-charm';
+import { getProviderKey } from './provider-keys';
 
 const HOST = (process.env.CHARM_HOST ?? 'https://hyper.charm.land').replace(/\/+$/, '');
 const CACHE_TTL_MS = 60_000;
@@ -18,9 +19,11 @@ const DEFAULT_WEEKLY_ALLOWANCE = 250;
 interface Cache {
   snapshot: CharmQuotaSnapshot | null;
   nextFetchAt: number;
+  /** key đã dùng để lấy snapshot — đổi key thì bỏ cache */
+  keyUsed: string | undefined;
 }
 
-let cache: Cache = { snapshot: null, nextFetchAt: 0 };
+let cache: Cache = { snapshot: null, nextFetchAt: 0, keyUsed: undefined };
 let inflight: Promise<CharmQuotaSnapshot> | null = null;
 
 /** Mốc Chủ nhật 00:00 UTC kế tiếp (lịch refill tuần). */
@@ -52,11 +55,12 @@ async function charmGet(path: string, key: string): Promise<Record<string, unkno
 
 export function getCharmQuotaSnapshot(): Promise<CharmQuotaSnapshot> {
   if (inflight) return inflight;
-  if (cache.snapshot && Date.now() < cache.nextFetchAt) return Promise.resolve(cache.snapshot);
+  const key = getProviderKey('charm');
+  if (cache.snapshot && cache.keyUsed === key && Date.now() < cache.nextFetchAt) return Promise.resolve(cache.snapshot);
 
-  const key = process.env.CHARM_API_KEY?.trim();
   if (!key) {
     cache.snapshot = { configured: false };
+    cache.keyUsed = key;
     cache.nextFetchAt = Date.now() + CACHE_TTL_MS;
     return Promise.resolve(cache.snapshot);
   }
@@ -81,6 +85,7 @@ export function getCharmQuotaSnapshot(): Promise<CharmQuotaSnapshot> {
         fetchedAt: Date.now(),
       };
       cache.snapshot = snapshot;
+      cache.keyUsed = key;
       cache.nextFetchAt = Date.now() + CACHE_TTL_MS;
       return snapshot;
     } catch (e) {
