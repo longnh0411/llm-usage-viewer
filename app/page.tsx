@@ -9,6 +9,7 @@ import {
   Clock,
   Cpu,
   Database,
+  DatabaseZap,
   Download,
   ExternalLink,
   Folder,
@@ -23,9 +24,11 @@ import type { SessionRow } from '@/lib/types';
 import { DailyChart, keyVi } from '@/components/DailyChart';
 import { ProviderNav } from '@/components/ProviderNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { DataSyncDialog } from '@/components/DataSyncDialog';
 import { SessionDrawer } from '@/components/SessionDrawer';
 import { OllamaQuota } from '@/components/OllamaQuota';
 import { QuotaRail } from '@/components/QuotaRail';
+import { ProviderKeys } from '@/components/ProviderKeys';
 import { DashboardSkeleton, SessionListSkeleton } from '@/components/DashboardSkeleton';
 import { useCountUp } from '@/components/useCountUp';
 import type { DailyTotals } from '@/components/DailyChart';
@@ -80,6 +83,8 @@ export default function DashboardPage() {
   const [nonce, setNonce] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openHistory, setOpenHistory] = useState<string[]>([]);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   /* keyboard ⌘K → focus search */
@@ -234,6 +239,15 @@ export default function DashboardPage() {
               <span>Xuất JSON</span>
             </button>
 
+            <button
+              onClick={() => setSyncOpen(true)}
+              title="Đồng bộ data ZCode qua GitHub Release"
+              className="glass-thin inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text transition-colors"
+            >
+              <DatabaseZap className="w-3.5 h-3.5 text-accent-violetbright" />
+              <span>Đồng bộ</span>
+            </button>
+
             <ThemeToggle />
             <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-obsidian-750 to-obsidian-700 border border-obsidian-border flex items-center justify-center font-mono text-xs font-semibold text-white ml-1">
               N
@@ -243,9 +257,11 @@ export default function DashboardPage() {
       </header>
 
       {/* RAIL TRÁI kiểu macOS dock (fixed) */}
-      <ProviderNav sources={sources} source={source} onSelect={setSource} />
+      <ProviderNav sources={sources} source={source} onSelect={setSource} onOpenSettings={() => setKeysOpen(true)} />
       {/* RAIL PHẢI: hạn mức Ollama + Charm */}
       <QuotaRail />
+      <ProviderKeys open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <DataSyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
 
       <div className="w-full flex-1 min-h-0 overflow-y-auto flex flex-col lg:flex-row items-start gap-5 pl-[112px] pr-[118px] pt-4 lg:pt-6 pb-6">
         <main className="flex-1 min-w-0 space-y-6 lg:pt-0">
