@@ -9,7 +9,7 @@ interface KeyStatus {
   source: 'file' | 'env' | null;
 }
 
-const PROVIDERS: { id: 'ollama' | 'charm'; name: string; hint: string; link: string; linkText: string }[] = [
+const PROVIDERS: { id: 'ollama' | 'charm' | 'zcode' | 'commandcode'; name: string; hint: string; link: string; linkText: string }[] = [
   {
     id: 'ollama',
     name: 'Ollama Cloud',
@@ -23,6 +23,20 @@ const PROVIDERS: { id: 'ollama' | 'charm'; name: string; hint: string; link: str
     hint: 'sk-hyper-… lấy ở dashboard Charm',
     link: 'https://hyper.charm.land/docs/api/credits.html',
     linkText: 'hyper.charm.land/docs',
+  },
+  {
+    id: 'zcode',
+    name: 'ZCode (Z.ai)',
+    hint: 'API key coding plan của Z.ai (token trong ZCode Desktop bị 401 từ app ngoài)',
+    link: 'https://z.ai',
+    linkText: 'z.ai',
+  },
+  {
+    id: 'commandcode',
+    name: 'Command Code',
+    hint: 'user_… lấy ở commandcode.ai/settings/keys',
+    link: 'https://commandcode.ai/settings/keys',
+    linkText: 'commandcode.ai/settings/keys',
   },
 ];
 
@@ -57,7 +71,7 @@ export function ProviderKeys({ open, onClose }: { open: boolean; onClose: () => 
 
   if (!open) return null;
 
-  const save = async (id: 'ollama' | 'charm'): Promise<void> => {
+  const save = async (id: (typeof PROVIDERS)[number]['id']): Promise<void> => {
     await fetch('/api/provider-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

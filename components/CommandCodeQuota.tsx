@@ -146,10 +146,10 @@ export function CommandCodeQuota() {
           {!data && loading ? (
             <SkeletonBlock className="mt-4 h-40 w-full" />
           ) : data && !data.configured ? (
-            <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted">
-              Chưa cấu hình API key. Thêm vào <code className="font-mono text-obsidian-text">.env</code>:
-              <pre className="mt-1.5 font-mono text-[10px] bg-obsidian-950 rounded px-2 py-1.5 text-obsidian-text overflow-x-auto">COMMAND_CODE_API_KEY=user_…</pre>
-              Lấy key tại{' '}
+            <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted leading-relaxed">
+              Chưa cấu hình API key. Bấm nút{' '}
+              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock trái và dán key
+              Command Code vào. Lấy key tại{' '}
               <a href="https://commandcode.ai/settings/keys" target="_blank" rel="noreferrer" className="cursor-pointer text-accent-cyan hover:underline inline-flex items-center gap-0.5">
                 commandcode.ai/settings/keys <ExternalLink className="w-3 h-3" />
               </a>

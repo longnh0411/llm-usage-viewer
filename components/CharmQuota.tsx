@@ -143,10 +143,10 @@ export function CharmQuota() {
           {!data && loading ? (
             <SkeletonBlock className="mt-4 h-40 w-full" />
           ) : data && !data.configured ? (
-            <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted">
-              Chưa cấu hình API key. Thêm vào <code className="font-mono text-obsidian-text">.env</code>:
-              <pre className="mt-1.5 font-mono text-[10px] bg-obsidian-950 rounded px-2 py-1.5 text-obsidian-text overflow-x-auto">CHARM_API_KEY=sk-hyper-…</pre>
-              <pre className="mt-1 font-mono text-[10px] bg-obsidian-950 rounded px-2 py-1.5 text-obsidian-text overflow-x-auto">CHARM_WEEKLY_CREDITS=250</pre>
+            <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted leading-relaxed">
+              Chưa cấu hình API key. Bấm nút{' '}
+              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock trái và dán key
+              Charm Hyper vào (dạng sk-hyper-…).
             </div>
           ) : data?.error ? (
             <div className="mt-4 rounded-lg bg-red-950/50 border border-red-900/60 px-3 py-2 text-xs text-red-300">{data.error}</div>

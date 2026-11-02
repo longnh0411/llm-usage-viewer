@@ -11,6 +11,7 @@
  * trong docs chính thức — timeout 30s, cache 60s + single-flight.
  */
 import type { CommandCodeQuotaSnapshot, CommandCodeWindow } from './types-commandcode';
+import { getProviderKey } from './provider-keys';
 
 const HOST = (process.env.COMMAND_CODE_HOST ?? 'https://api.commandcode.ai').replace(/\/+$/, '');
 const CACHE_TTL_MS = 60_000;
@@ -85,7 +86,7 @@ export function getCommandCodeQuotaSnapshot(): Promise<CommandCodeQuotaSnapshot>
   if (inflight) return inflight;
   if (cache.snapshot && Date.now() < cache.nextFetchAt) return Promise.resolve(cache.snapshot);
 
-  const key = process.env.COMMAND_CODE_API_KEY?.trim();
+  const key = getProviderKey('commandcode');
   if (!key) {
     cache.snapshot = { configured: false };
     cache.nextFetchAt = Date.now() + CACHE_TTL_MS;

@@ -3,8 +3,9 @@
 import { OllamaQuota } from '@/components/OllamaQuota';
 import { CharmQuota } from '@/components/CharmQuota';
 import { CommandCodeQuota } from '@/components/CommandCodeQuota';
+import { ZcodeQuota } from '@/components/ZcodeQuota';
 
-/** Dock phải kiểu macOS: hạn mức Ollama + Charm + Command Code (icon donut, hover to/sáng như dock trái). */
+/** Dock phải kiểu macOS: hạn mức Ollama + Charm + Command Code + ZCode (icon donut, hover to/sáng như dock trái). */
 export function QuotaRail() {
   return (
     <div
@@ -14,6 +15,7 @@ export function QuotaRail() {
       <OllamaQuota />
       <CharmQuota />
       <CommandCodeQuota />
+      <ZcodeQuota />
     </div>
   );
 }
