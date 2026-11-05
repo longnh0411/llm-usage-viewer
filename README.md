@@ -1,15 +1,15 @@
 # LLM Usage Viewer
 
-Web app **chỉ-đọc** liệt kê toàn bộ lịch sử phiên làm việc của ZCode (`~/.zcode/cli/db/db.sqlite`) kèm thống kê token:
+Web app **chỉ-đọc** liệt kê lịch sử phiên làm việc của **ZCode** (`~/.zcode/cli/db/db.sqlite`), **Claude Code** (`~/.claude/projects/**.jsonl`) và **OpenCode** (`~/.local/share/opencode/opencode.db`) kèm thống kê token:
 
 - **Theo phiên (session)**: input (chia *đọc mới* và *cache đọc*), output, reasoning, số request, số tool call, số agent — dashboard dạng **card**, mỗi card cha gộp các task/subagent inline trong phiên.
 - **Chi tiết phiên = slide-over panel kiểu Jira**: click card/bài phiйn → panel bên phải trượt ra (~40% màn hình) thay vì sang trang riêng. Panel gồm: **Token realtime** (poll 1 giây, chart token/s 60 giây gần nhất + tốc độ request mới nhất + TTFT — chỉ nguồn live), **Context phiên** (transcript user prompt → assistant trả lời → tool call, đọc bảng `message`/`part` — chỉ nguồn live), tổng token, bảng theo model, agents (click để xem tiếp phiên con), tools (gập gọn), turns.
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
-- **Hạn mức Ollama / Charm / Command Code (dock phải)**: cột icon donut bên phải dashboard — vòng % dùng quanh logo, click → popup hạn mức. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Charm: `GET /v1/credits` (Hypercredit còn lại, % tuần theo env `CHARM_WEEKLY_CREDITS`). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). Server cache 60s, client chỉ poll khi tab đang focus. Keys trong `.env`: `OLLAMA_API_KEY`, `CHARM_API_KEY`, `COMMAND_CODE_API_KEY`.
+- **Hạn mức Ollama / Charm / Command Code / ZCode / OpenCode free (dock phải)**: cột icon donut bên phải dashboard — vòng % dùng quanh logo, click → popup hạn mức. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Charm: `GET /v1/credits` (Hypercredit còn lại, % tuần theo env `CHARM_WEEKLY_CREDITS`). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (dock phải), lưu ở `data/provider-keys.json`; KHÔNG đọc key từ `.env`.
 
-> **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB.
+> **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB và nguồn **OpenCode** (adapter dựng lại bảng `message`/`part` từ DB của OpenCode).
 
 ## Cách dữ liệu hiểu
 
@@ -87,6 +87,17 @@ Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claud
 - **Chuẩn hoá ngữ nghĩa token**: Claude `input_tokens` = chỉ token MỚI (cache_read/cache_creation riêng) — khác ZCode (input là tổng) → adapter cộng lại để công thức "fresh = input − cache đọc" giữ nguyên. Đã đối chiếu tuyệt đối với phép sum độc lập (9.823 messages).
 - Cache theo fingerprint (mtime+size mọi file) — khi có phiên claude mới ghi, lần gọi API sau tự rebuild (~1-5s cho ~114MB).
 
+## Nguồn OpenCode
+
+Picker "Nguồn" có thêm **OpenCode (SQLite)** nếu máy có `~/.local/share/opencode/opencode.db`:
+
+- OpenCode CLI, extension VS Code và app desktop trên cùng máy dùng **chung một DB** này (extension VS Code thực chất chỉ mở CLI trong terminal).
+- Đọc bảng `session`/`message`/`part` của OpenCode rồi **ép về schema ZCode trong bộ nhớ** (`session`/`model_usage`/`tool_usage` + `message`/`part`) → mọi SQL/UI/chi tiết phiên, transcript và feed realtime dùng lại không đổi.
+- Token lấy từ `message.data.tokens`; `input` của OpenCode là token mới (cache tách riêng) nên adapter cộng `cache.read`/`cache.write` để giữ công thức "fresh = input − cache đọc".
+- Cache theo fingerprint (mtime+size của `opencode.db`, `-wal`, `-shm`) — OpenCode ghi WAL liên tục nên lần gọi sau tự rebuild khi dữ liệu đổi.
+- DB ở chỗ khác: đặt `OPENCODE_DB_PATH` trong `.env`.
+- Hạn mức free (`/api/opencode-quota`) là **ước tính**: OpenCode không trả quota free qua API key (IP-bucketed + secret `ZEN_LIMITS`), nên panel đếm message assistant model free trong DB theo ngày UTC. Đổi cap bằng `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200).
+
 ## PWA
 
 - `app/manifest.ts` — manifest Next native (`/manifest.webmanifest`): cài home screen kiểu standalone, theme `#18181b`, icon maskable.
@@ -102,14 +113,15 @@ app/                    # Next.js App Router (page + api routes)
 components/             # DailyChart, OllamaQuota/CharmQuota/CommandCodeQuota (dock hạn mức), QuotaRail, SessionDrawer, LiveTokens, SessionContext
 lib/
   db.ts                 # đường dẫn + openReadonly
-  sources.ts            # registry nguồn (live + claude jsonl), cache connection
+  sources.ts            # registry nguồn (live + claude jsonl + opencode sqlite), cache connection
+  claude.ts, opencode.ts # adapter ép dữ liệu ngoài về schema ZCode
   queries.ts            # SQL gộp: sessions / turns / tools phân bổ / agents / parts
   types.ts, format.ts
 windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
 start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
 scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
 tray/                   # AppIndicator icon thanh trên cùng (Ubuntu/GNOME) + icon
-.env                    # cấu hình máy (gitignore) — MACHINE_LABEL, *_API_KEY…
+.env                    # cấu hình máy (gitignore) — MACHINE_LABEL, *_DB_PATH…
 ```
 
 ## Lưu ý & bẫy

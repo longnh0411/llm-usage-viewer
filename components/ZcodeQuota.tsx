@@ -146,7 +146,7 @@ export function ZcodeQuota() {
           ) : data && !data.configured ? (
             <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted leading-relaxed">
               Chưa cấu hình key ZCode (Z.ai). Bấm nút{' '}
-              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock trái để dán key —
+              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock phải để dán key —
               hệ thống sẽ gọi đúng endpoint ZCode Desktop dùng.
             </div>
           ) : data?.error ? (
@@ -156,7 +156,7 @@ export function ZcodeQuota() {
               </div>
               <p className="text-[11px] text-obsidian-muted leading-relaxed">
                 Token trong credential store của ZCode Desktop bị máy Z.ai từ chối (token của desktop tự làm mới trong bộ
-                nhớ, không dùng được từ app ngoài). Hãy dán API key còn hạn vào nút 🔑 ở dock trái.
+                nhớ, không dùng được từ app ngoài). Hãy dán API key còn hạn vào nút 🔑 ở dock phải.
               </p>
             </div>
           ) : data && pct !== null ? (

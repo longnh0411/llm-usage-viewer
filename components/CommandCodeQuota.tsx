@@ -148,7 +148,7 @@ export function CommandCodeQuota() {
           ) : data && !data.configured ? (
             <div className="mt-4 rounded-lg border border-obsidian-border bg-obsidian-950/60 p-3 text-xs text-obsidian-muted leading-relaxed">
               Chưa cấu hình API key. Bấm nút{' '}
-              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock trái và dán key
+              <span className="inline-flex items-center gap-0.5 text-obsidian-text">🔑 khóa</span> ở dock phải và dán key
               Command Code vào. Lấy key tại{' '}
               <a href="https://commandcode.ai/settings/keys" target="_blank" rel="noreferrer" className="cursor-pointer text-accent-cyan hover:underline inline-flex items-center gap-0.5">
                 commandcode.ai/settings/keys <ExternalLink className="w-3 h-3" />

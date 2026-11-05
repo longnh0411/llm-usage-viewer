@@ -65,6 +65,7 @@ function fmtSplit(v: number): { num: string; unit: string } {
 }
 
 const PAGE_SIZE = 4;
+const SOURCE_STORAGE_KEY = 'zuv-source';
 
 export default function DashboardPage() {
   const [sources, setSources] = useState<SourceInfoDto[]>([]);
@@ -87,6 +88,16 @@ export default function DashboardPage() {
   const [syncOpen, setSyncOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
+  /* đổi nguồn + nhớ lựa chọn cho lần reload sau */
+  const selectSource = useCallback((id: string) => {
+    setSource(id);
+    try {
+      window.localStorage.setItem(SOURCE_STORAGE_KEY, id);
+    } catch {
+      /* bỏ qua khi localStorage bị chặn */
+    }
+  }, []);
+
   /* keyboard ⌘K → focus search */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,15 +110,24 @@ export default function DashboardPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  /* sources: mặc định DB sống */
+  /* sources: khôi phục nguồn đã chọn, nếu không còn thì mặc định DB sống */
   useEffect(() => {
     fetch('/api/sources')
       .then((r) => r.json())
       .then((d: SourcesResp) => {
         setSourcesLoading(false);
         setSources(d.sources);
-        const live = d.sources.find((s) => s.kind === 'live');
-        setSource((live ?? d.sources[0])?.id ?? '');
+        let saved: string | null = null;
+        try {
+          saved = window.localStorage.getItem(SOURCE_STORAGE_KEY);
+        } catch {
+          /* bỏ qua khi localStorage bị chặn */
+        }
+        const preferred =
+          d.sources.find((s) => s.id === saved) ??
+          d.sources.find((s) => s.kind === 'live') ??
+          d.sources[0];
+        setSource(preferred?.id ?? '');
       })
       .catch(() => {
         setSourcesLoading(false);
@@ -257,9 +277,9 @@ export default function DashboardPage() {
       </header>
 
       {/* RAIL TRÁI kiểu macOS dock (fixed) */}
-      <ProviderNav sources={sources} source={source} onSelect={setSource} onOpenSettings={() => setKeysOpen(true)} />
-      {/* RAIL PHẢI: hạn mức Ollama + Charm */}
-      <QuotaRail />
+      <ProviderNav sources={sources} source={source} onSelect={selectSource} />
+      {/* RAIL PHẢI: hạn mức các provider + cấu hình API key */}
+      <QuotaRail onOpenSettings={() => setKeysOpen(true)} />
       <ProviderKeys open={keysOpen} onClose={() => setKeysOpen(false)} />
       <DataSyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
 
@@ -387,7 +407,7 @@ export default function DashboardPage() {
                     <span>·</span>
                     <span>{hiddenEmpty > 0 ? `ẩn ${fmtInt(hiddenEmpty)} phiên rỗng` : 'không ẩn gì'}</span>
                     <span>·</span>
-                    <span className="text-accent-cyan">nguồn: {selected ? `${selected.label} (${selected.kind === 'live' ? 'live' : 'jsonl'})` : '—'}</span>
+                    <span className="text-accent-cyan">nguồn: {selected ? `${selected.label} (${selected.kind === 'live' ? 'live' : selected.kind === 'opencode' ? 'sqlite' : 'jsonl'})` : '—'}</span>
                   </div>
                 </div>
               </div>
@@ -468,7 +488,7 @@ export default function DashboardPage() {
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
             <span>
               Database: {selected ? `${selected.label}` : '—'}
-              {selected?.kind === 'live' ? '.sqlite (Read-Only)' : ' (Read-Only)'}
+              {selected?.kind === 'live' || selected?.kind === 'opencode' ? '.sqlite (Read-Only)' : ' (Read-Only)'}
             </span>
             <span>·</span>
             <span>Last sync: {selected ? fmtRelative(selected.mtimeMs) : '—'}</span>

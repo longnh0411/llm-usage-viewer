@@ -1,6 +1,6 @@
 'use client';
 
-import { Blocks, KeyRound, Mountain, Rocket, Terminal } from 'lucide-react';
+import { Blocks, Mountain, Rocket, Terminal } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import type { SourceInfoDto } from '@/lib/types';
 
@@ -8,7 +8,6 @@ interface Props {
   sources: SourceInfoDto[];
   source: string;
   onSelect: (id: string) => void;
-  onOpenSettings?: () => void;
 }
 
 const PLACEHOLDERS: { name: string; Glyph: ComponentType<{ className?: string }> }[] = [
@@ -23,13 +22,15 @@ const PLACEHOLDERS: { name: string; Glyph: ComponentType<{ className?: string }>
  * hover icon to lên + sáng lên + tooltip tên (hiệu ứng kiểu dock).
  * Chọn icon = chọn nguồn dữ liệu.
  */
-export function ProviderNav({ sources, source, onSelect, onOpenSettings }: Props) {
+export function ProviderNav({ sources, source, onSelect }: Props) {
   const zcodeSources = sources.filter((s) => s.kind === 'live');
   const claudeSource = sources.find((s) => s.kind === 'claude');
+  const opencodeSource = sources.find((s) => s.kind === 'opencode');
   const zcodeDefault = zcodeSources.find((s) => s.kind === 'live') ?? zcodeSources[0];
 
   const zActive = zcodeSources.some((s) => s.id === source);
   const cActive = source === claudeSource?.id;
+  const oActive = source === opencodeSource?.id;
 
   return (
     <nav
@@ -46,6 +47,12 @@ export function ProviderNav({ sources, source, onSelect, onOpenSettings }: Props
         </RailItem>
       ) : null}
 
+      {opencodeSource ? (
+        <RailItem name="OpenCode" active={oActive} onClick={() => onSelect(opencodeSource.id)}>
+          <img src="/brands/opencode.svg" alt="" className="h-6 w-6 object-contain" />
+        </RailItem>
+      ) : null}
+
       <div className="my-1 h-px w-6 bg-obsidian-border/90" />
 
       {PLACEHOLDERS.map(({ name, Glyph }) => (
@@ -53,22 +60,6 @@ export function ProviderNav({ sources, source, onSelect, onOpenSettings }: Props
           <Glyph className="h-6 w-6" />
         </RailItem>
       ))}
-
-      <div className="my-1 h-px w-6 bg-obsidian-border/90" />
-
-      <div className="group relative flex justify-center">
-        <button
-          onClick={onOpenSettings}
-          title="Cấu hình API key"
-          aria-label="Cấu hình API key"
-          className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-obsidian-muted transition-all duration-200 hover:scale-110 hover:bg-white/10 hover:brightness-125"
-        >
-          <KeyRound className="h-5 w-5" />
-        </button>
-        <span className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 translate-x-[-4px] whitespace-nowrap rounded-lg glass-thin px-2 py-1 text-[11px] text-obsidian-text opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100">
-          Cấu hình API key
-        </span>
-      </div>
     </nav>
   );
 }

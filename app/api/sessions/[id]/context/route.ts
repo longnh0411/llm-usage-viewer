@@ -38,10 +38,10 @@ export async function GET(
     windowInfo = null;
   }
 
-  if (known.kind !== 'live') {
+  if (known.kind === 'claude') {
     return Response.json({
       ...UNAVAILABLE(
-        'Chat (message/part) chỉ đọc được với nguồn live của máy sở hữu DB.',
+        'Nguồn Claude chỉ có transcript JSONL, không có bảng message/part.',
       ),
       window: windowInfo,
     });

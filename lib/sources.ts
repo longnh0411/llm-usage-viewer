@@ -3,8 +3,9 @@ import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { DB_FILENAME, dbDir, machineLabel, openReadonly } from './db';
 import { CLAUDE_SOURCE_ID, claudeSourceInfo, openClaudeDb } from './claude';
+import { OPENCODE_SOURCE_ID, opencodeSourceInfo, openOpencodeDb } from './opencode';
 
-export type SourceKind = 'live' | 'claude';
+export type SourceKind = 'live' | 'claude' | 'opencode';
 
 export interface SourceInfo {
   /** 'live' | 'snap:<label>' | 'claude-live' */
@@ -48,6 +49,9 @@ export function listSources(): SourceInfo[] {
   const claude = claudeSourceInfo();
   if (claude) out.push(claude);
 
+  const opencode = opencodeSourceInfo();
+  if (opencode) out.push(opencode);
+
   return out;
 }
 
@@ -57,15 +61,27 @@ export function findSource(id: string): SourceInfo | undefined {
 
 /** Mở connection readonly + cache theo source id. Ném Error nếu thiếu nguồn/DB hỏng. */
 export function openSource(id: string): Database.Database {
-  const cached = connections.get(id);
-  if (cached) return cached;
-
+  // Claude: mở QUA openClaudeDb() mỗi lần — nó tự cache theo fingerprint jsonl,
+  // đặt trước check connections để session mới (jsonl đổi) được rebuild.
   if (id === CLAUDE_SOURCE_ID) {
     if (!claudeSourceInfo()) throw new Error('Máy này không có lịch sử Claude Code (~/.claude/projects)');
+    const prev = connections.get(id);
     const db = openClaudeDb();
+    if (prev && prev !== db) prev.close();
     connections.set(id, db);
     return db;
   }
+
+  // OpenCode: rebuild in-memory khi DB/WAL đổi — openOpencodeDb tự đóng cache cũ.
+  if (id === OPENCODE_SOURCE_ID) {
+    if (!opencodeSourceInfo()) throw new Error('Máy này không có dữ liệu OpenCode (~/.local/share/opencode/opencode.db)');
+    const db = openOpencodeDb();
+    connections.set(id, db);
+    return db;
+  }
+
+  const cached = connections.get(id);
+  if (cached) return cached;
 
   const src = findSource(id);
   if (!src) throw new Error(`Không tìm thấy nguồn dữ liệu: ${id}`);

@@ -1,21 +1,30 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, X } from 'lucide-react';
-import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { Check, KeyRound, Trash2, X } from 'lucide-react';
 
 interface KeyStatus {
   configured: boolean;
-  source: 'file' | 'env' | null;
+  source: 'file' | null;
 }
 
-const PROVIDERS: { id: 'ollama' | 'charm' | 'zcode' | 'commandcode'; name: string; hint: string; link: string; linkText: string }[] = [
+const PROVIDERS: {
+  id: 'ollama' | 'charm' | 'zcode' | 'commandcode';
+  name: string;
+  hint: string;
+  link: string;
+  linkText: string;
+  logo: string;
+  logoClass?: string;
+}[] = [
   {
     id: 'ollama',
     name: 'Ollama Cloud',
     hint: 'sk-… lấy ở ollama.com/settings/keys',
     link: 'https://ollama.com/settings/keys',
     linkText: 'ollama.com/settings/keys',
+    logo: '/brands/ollama.svg',
+    logoClass: 'invert',
   },
   {
     id: 'charm',
@@ -23,6 +32,7 @@ const PROVIDERS: { id: 'ollama' | 'charm' | 'zcode' | 'commandcode'; name: strin
     hint: 'sk-hyper-… lấy ở dashboard Charm',
     link: 'https://hyper.charm.land/docs/api/credits.html',
     linkText: 'hyper.charm.land/docs',
+    logo: '/brands/charm.png',
   },
   {
     id: 'zcode',
@@ -30,6 +40,7 @@ const PROVIDERS: { id: 'ollama' | 'charm' | 'zcode' | 'commandcode'; name: strin
     hint: 'API key coding plan của Z.ai (token trong ZCode Desktop bị 401 từ app ngoài)',
     link: 'https://z.ai',
     linkText: 'z.ai',
+    logo: '/brands/zcode.png',
   },
   {
     id: 'commandcode',
@@ -37,13 +48,18 @@ const PROVIDERS: { id: 'ollama' | 'charm' | 'zcode' | 'commandcode'; name: strin
     hint: 'user_… lấy ở commandcode.ai/settings/keys',
     link: 'https://commandcode.ai/settings/keys',
     linkText: 'commandcode.ai/settings/keys',
+    logo: '/brands/commandcode.png',
   },
 ];
+
+/** Giá trị giả hiển thị khi provider đã có key — không thể copy, chỉ để báo "đã có key". */
+const MASKED_VALUE = '••••••••••••••••';
 
 /** Hộp cấu hình API key — lưu vào data/provider-keys.json (không cần sửa .env). */
 export function ProviderKeys({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [status, setStatus] = useState<Record<string, KeyStatus> | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -71,13 +87,14 @@ export function ProviderKeys({ open, onClose }: { open: boolean; onClose: () => 
 
   if (!open) return null;
 
-  const save = async (id: (typeof PROVIDERS)[number]['id']): Promise<void> => {
+  const persist = async (id: (typeof PROVIDERS)[number]['id'], key: string): Promise<void> => {
     await fetch('/api/provider-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: id, key: drafts[id] ?? '' }),
+      body: JSON.stringify({ provider: id, key }),
     });
     setDrafts((d) => ({ ...d, [id]: '' }));
+    setEditing((e) => ({ ...e, [id]: false }));
     setSaved(id);
     setTimeout(() => setSaved(null), 1800);
     await load();
@@ -106,41 +123,73 @@ export function ProviderKeys({ open, onClose }: { open: boolean; onClose: () => 
         <div className="space-y-4">
           {PROVIDERS.map((p) => {
             const st = status?.[p.id];
+            const draft = drafts[p.id] ?? '';
+            const isEditing = editing[p.id] === true || !st?.configured;
+            const showMasked = !!st?.configured && !isEditing && draft === '';
             return (
               <div key={p.id} className="glass-thin rounded-xl p-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-semibold text-obsidian-text">{p.name}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-obsidian-border/70 bg-obsidian-950">
+                      <img src={p.logo} alt="" className={`h-5 w-5 object-contain ${p.logoClass ?? ''}`} />
+                    </span>
+                    <span className="truncate text-xs font-semibold text-obsidian-text">{p.name}</span>
+                  </div>
                   {st?.configured ? (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-accent-emerald">
-                      đã cấu hình ({st.source === 'env' ? 'từ .env' : 'đã lưu'})
+                    <span className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-accent-emerald">
+                      đã cấu hình
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-800 border border-obsidian-border text-obsidian-muted">
+                    <span className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-800 border border-obsidian-border text-obsidian-muted">
                       chưa có key
                     </span>
                   )}
                 </div>
-                <input
-                  type="password"
-                  value={drafts[p.id] ?? ''}
-                  onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
-                  placeholder={p.hint}
-                  autoComplete="off"
-                  className="w-full bg-obsidian-950 border border-obsidian-border focus:border-accent-violet rounded-lg px-2.5 py-1.5 text-xs font-mono text-obsidian-text outline-none"
-                />
-                <div className="mt-2 flex items-center gap-2">
+
+                {showMasked ? (
                   <button
-                    onClick={() => void save(p.id)}
-                    className="px-3 py-1.5 rounded-lg bg-accent-violet hover:bg-violet-500 text-white text-xs font-medium cursor-pointer transition-colors"
+                    type="button"
+                    onClick={() => setEditing((e) => ({ ...e, [p.id]: true }))}
+                    onCopy={(e) => e.preventDefault()}
+                    onCut={(e) => e.preventDefault()}
+                    title="Giá trị đã ẩn — bấm để nhập key mới"
+                    className="w-full select-none cursor-pointer rounded-lg border border-obsidian-border bg-obsidian-950 px-2.5 py-1.5 text-left font-mono text-xs tracking-[0.18em] text-obsidian-muted outline-none transition-colors hover:border-accent-violet/60"
                   >
-                    Lưu
+                    {MASKED_VALUE}
+                  </button>
+                ) : (
+                  <input
+                    type="password"
+                    value={draft}
+                    autoFocus={editing[p.id] === true}
+                    onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                    onBlur={() => {
+                      if (st?.configured && draft.trim() === '') setEditing((e) => ({ ...e, [p.id]: false }));
+                    }}
+                    placeholder={st?.configured ? 'Nhập key mới để thay thế…' : p.hint}
+                    autoComplete="off"
+                    className="w-full bg-obsidian-950 border border-obsidian-border focus:border-accent-violet rounded-lg px-2.5 py-1.5 text-xs font-mono text-obsidian-text outline-none"
+                  />
+                )}
+
+                <div className="mt-2 flex items-center gap-1.5">
+                  <button
+                    onClick={() => void persist(p.id, draft)}
+                    disabled={draft.trim() === ''}
+                    title="Lưu key"
+                    aria-label="Lưu key"
+                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg bg-accent-violet text-white transition-colors hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Check className="h-4 w-4" />
                   </button>
                   {st?.configured ? (
                     <button
-                      onClick={() => void save(p.id)}
-                      className="px-3 py-1.5 rounded-lg border border-obsidian-border text-xs text-obsidian-muted hover:text-obsidian-text cursor-pointer transition-colors"
+                      onClick={() => void persist(p.id, '')}
+                      title="Xoá key"
+                      aria-label="Xoá key"
+                      className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-obsidian-border text-obsidian-muted transition-colors hover:border-red-800/60 hover:text-red-300"
                     >
-                      Xoá key
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   ) : null}
                   {saved === p.id ? <span className="text-[10px] font-mono text-accent-emerald">đã lưu ✓</span> : null}
@@ -157,11 +206,6 @@ export function ProviderKeys({ open, onClose }: { open: boolean; onClose: () => 
             );
           })}
         </div>
-
-        <p className="mt-4 text-[11px] text-obsidian-muted leading-relaxed">
-          Key được lưu ở <code className="font-mono text-obsidian-text">data/provider-keys.json</code> (file này đã gitignore,
-          không đẩy lên git). Ưu tiên key trong file, sau đó mới tới biến môi trường trong <code className="font-mono">.env</code>.
-        </p>
       </div>
     </div>
   );

@@ -16,8 +16,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     return Response.json({ error: `Nguồn không tồn tại: ${source}` }, { status: 404 });
   }
 
-  // chỉ nguồn live ghi theo giây — claude cache theo jsonl
-  if (known.kind !== 'live') {
+  // Claude cache theo jsonl nên không có feed theo giây; live + OpenCode thì có.
+  if (known.kind === 'claude') {
     return Response.json({
       live: false,
       reason:
