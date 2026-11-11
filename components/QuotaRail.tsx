@@ -5,6 +5,7 @@ import { CharmQuota } from '@/components/CharmQuota';
 import { CommandCodeQuota } from '@/components/CommandCodeQuota';
 import { ZcodeQuota } from '@/components/ZcodeQuota';
 import { OpenCodeQuota } from '@/components/OpenCodeQuota';
+import { QuotaIsland } from '@/components/QuotaIsland';
 
 /**
  * Dock phải kiểu macOS: hạn mức Ollama + Charm + Command Code + ZCode + OpenCode free
@@ -21,6 +22,7 @@ export function QuotaRail({ onOpenSettings }: { onOpenSettings?: () => void }) {
       <CommandCodeQuota />
       <ZcodeQuota />
       <OpenCodeQuota />
+      <QuotaIsland />
 
       <div className="my-1 h-0.5 w-7 rounded-full bg-obsidian-muted/60" />
 

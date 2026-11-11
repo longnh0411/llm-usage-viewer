@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
-import { WindowBlock, fmtDurEn, ringColor } from '@/components/OllamaQuota';
+import { QuotaRings } from '@/components/QuotaRings';
+import { useHoverPin } from '@/components/useHoverPin';
+import { WindowBlock } from '@/components/OllamaQuota';
 import type { ZcodeQuotaSnapshot } from '@/lib/types-zcode';
 
 /**
@@ -11,15 +13,11 @@ import type { ZcodeQuotaSnapshot } from '@/lib/types-zcode';
  * (GET /api/monitor/usage/quota/limit, header authorization). Donut 48px như Ollama/Charm.
  */
 const POLL_MS = 60_000;
-const RING_R = 19;
-const RING_C = 2 * Math.PI * RING_R;
-
 export function ZcodeQuota() {
-  const [open, setOpen] = useState(false);
+  const { wrapRef, show, close, toggle, bind } = useHoverPin('zcode-quota-open');
   const [data, setData] = useState<ZcodeQuotaSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now()); // tick cho countdown
-  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,65 +48,45 @@ export function ZcodeQuota() {
     };
   }, [load]);
 
-  /* mở/đóng: nhớ trạng thái; click ra ngoài để đóng */
-  useEffect(() => {
-    if (window.localStorage.getItem('zcode-quota-open') === '1') setOpen(true);
-  }, []);
-  useEffect(() => {
-    window.localStorage.setItem('zcode-quota-open', open ? '1' : '0');
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent): void => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
   // tick 1s khi popup mở — cho countdown chạy
   useEffect(() => {
-    if (!open) return;
+    if (!show) return;
     const iv = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(iv);
-  }, [open]);
+  }, [show]);
 
   const pct = data?.pctUsed !== undefined ? Math.min(100, Math.max(0, data.pctUsed)) : null;
-  const ring = pct ?? 0;
+  const limits = data?.limits ?? [];
+  // Ưu tiên cửa sổ 5 giờ; tuần vẽ vòng trong nếu có cả hai
+  const fiveHourLimit = limits.find((l) => l.title.includes('giờ'));
+  const weeklyLimit = limits.find((l) => l.title.toLowerCase().includes('tuần'));
+  const fivePct = fiveHourLimit?.pct ?? null;
+  const weeklyPct = weeklyLimit?.pct ?? null;
+  const dual = fivePct !== null && weeklyPct !== null;
+  const ring = (fivePct ?? weeklyPct ?? pct) ?? 0;
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} {...bind} className="relative">
       {/* ===================== NÚT TRÒN: ring %hạn mức nằm TRONG avatar quanh logo ===================== */}
       <button
-        onClick={() => setOpen((v) => !v)}
-        title={pct === null ? 'ZCode — Hạn mức' : `ZCode — Hạn mức ${pct.toFixed(1)}% đã dùng`}
+        onClick={toggle}
         aria-label="Hạn mức ZCode"
         className={`cursor-pointer relative h-12 w-12 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
-          open ? 'ring-1 ring-accent-violet/50' : ''
+          show ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
         <span className="relative h-12 w-12 grid place-items-center">
-          <svg viewBox="0 0 48 48" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="24" cy="24" r={RING_R} fill="none" strokeWidth="5" stroke="#ffffff" />
-            {ring > 0 ? (
-              <circle
-                cx="24"
-                cy="24"
-                r={RING_R}
-                fill="none"
-                stroke={ringColor(ring)}
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
-              />
-            ) : null}
-          </svg>
-          <img src="/brands/zcode.png" alt="" className="h-7 w-7 rounded-lg object-cover" />
+          <QuotaRings outerPct={ring} innerPct={dual ? weeklyPct : null} />
+          <img
+            src="/brands/zcode.png"
+            alt=""
+            className={`${dual ? 'h-5 w-5' : 'h-7 w-7'} rounded-lg object-cover`}
+          />
         </span>
       </button>
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
-      {open ? (
+      {show ? (
         <div className="absolute right-0 top-0 mr-[72px] z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto rounded-2xl border border-obsidian-border bg-obsidian-900/95 backdrop-blur-2xl p-5 shadow-[0_24px_70px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/5">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
@@ -132,7 +110,7 @@ export function ZcodeQuota() {
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button
-                onClick={() => setOpen(false)}
+                onClick={close}
                 title="Đóng"
                 className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
               >

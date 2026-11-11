@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, RefreshCw, X } from 'lucide-react';
 import { fmtInt } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { QuotaRings } from '@/components/QuotaRings';
+import { useHoverPin } from '@/components/useHoverPin';
 import type { OllamaModelUse, OllamaQuotaSnapshot } from '@/lib/types-ollama';
 
 /**
@@ -53,15 +55,11 @@ const fmtDurEn = (ms: number): string => {
 
 const usd = (v: number): string => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 
-const RING_R = 19;
-const RING_C = 2 * Math.PI * RING_R;
-
 export function OllamaQuota() {
-  const [open, setOpen] = useState(false);
+  const { wrapRef, show, close, toggle, bind } = useHoverPin('ollama-quota-open');
   const [data, setData] = useState<OllamaQuotaSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now()); // tick cho countdown
-  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -92,66 +90,33 @@ export function OllamaQuota() {
     };
   }, [load]);
 
-  /* mở/đóng: nhớ trạng thái; click ra ngoài để đóng (không cần overlay che trang) */
-  useEffect(() => {
-    if (window.localStorage.getItem('ollama-quota-open') === '1') setOpen(true);
-  }, []);
-  useEffect(() => {
-    window.localStorage.setItem('ollama-quota-open', open ? '1' : '0');
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent): void => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
   // tick 1s khi popup mở — cho countdown chạy
   useEffect(() => {
-    if (!open) return;
+    if (!show) return;
     const iv = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(iv);
-  }, [open]);
+  }, [show]);
 
   const usedPct = sessionUsedPct(data);
   const ring = usedPct ?? 0;
   const cred = data?.kind === 'credits' ? data.credits : undefined;
+  const weeklyPct = data?.session ? (data.weekly?.usedPct ?? null) : null;
+  const dual = weeklyPct !== null;
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} {...bind} className="relative">
       {/* ===================== NÚT TRÒN: ring %5h nằm TRONG avatar quanh logo ===================== */}
       <button 
-        onClick={() => setOpen((v) => !v)}
-        title={
-          usedPct === null
-            ? 'Ollama — Hạn mức'
-            : `Ollama — Session usage ${usedPct.toFixed(1)}% used`
-        }
+        onClick={toggle}
         aria-label="Hạn mức Ollama"
         className={`cursor-pointer relative h-12 w-12 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
-          open ? 'ring-1 ring-accent-violet/50' : ''
+          show ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
         <span className="relative h-12 w-12 grid place-items-center">
-          <svg viewBox="0 0 48 48" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle cx="24" cy="24" r={RING_R} fill="none" strokeWidth="5" stroke="#ffffff" />
-            {ring > 0 ? (
-              <circle
-                cx="24"
-                cy="24"
-                r={RING_R}
-                fill="none"
-                stroke={ringColor(ring)}
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeDasharray={`${(ring / 100) * RING_C} ${RING_C}`}
-              />
-            ) : null}
-          </svg>
+          <QuotaRings outerPct={ring} innerPct={weeklyPct} />
           <span
-            className="h-7 w-7 bg-obsidian-text"
+            className={`${dual ? 'h-5 w-5' : 'h-7 w-7'} bg-obsidian-text`}
             style={{
               WebkitMaskImage: 'url(/brands/ollama.svg)',
               maskImage: 'url(/brands/ollama.svg)',
@@ -167,7 +132,7 @@ export function OllamaQuota() {
       </button>
 
       {/* ===================== POPUP (xổ xuống dưới, mở sang trái) ===================== */}
-      {open ? (
+      {show ? (
         <div className="absolute right-0 top-0 mr-[72px] z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto rounded-2xl border border-obsidian-border bg-obsidian-900/95 backdrop-blur-2xl p-5 shadow-[0_24px_70px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/5">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
@@ -186,7 +151,7 @@ export function OllamaQuota() {
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button 
-                onClick={() => setOpen(false)}
+                onClick={close}
                 title="Đóng"
                 className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
               >

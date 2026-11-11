@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, RefreshCw, X } from 'lucide-react';
 import { fmtInt } from '@/lib/format';
 import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { useHoverPin } from '@/components/useHoverPin';
 import { fmtDurEn, ringColor } from '@/components/OllamaQuota';
 import type { OpencodeFreeQuotaSnapshot } from '@/lib/types-opencode-quota';
 
@@ -19,11 +20,10 @@ const RING_R = 19;
 const RING_C = 2 * Math.PI * RING_R;
 
 export function OpenCodeQuota() {
-  const [open, setOpen] = useState(false);
+  const { wrapRef, show, close, toggle, bind } = useHoverPin('opencode-quota-open');
   const [data, setData] = useState<OpencodeFreeQuotaSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
-  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -55,37 +55,21 @@ export function OpenCodeQuota() {
   }, [load]);
 
   useEffect(() => {
-    if (window.localStorage.getItem('opencode-quota-open') === '1') setOpen(true);
-  }, []);
-  useEffect(() => {
-    window.localStorage.setItem('opencode-quota-open', open ? '1' : '0');
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent): void => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    if (!show) return;
     const iv = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(iv);
-  }, [open]);
+  }, [show]);
 
   const peak = (data?.models ?? []).reduce((max, m) => Math.max(max, m.pctUsed), 0);
   const ring = Math.min(100, Math.max(0, peak));
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} {...bind} className="relative">
       <button
-        onClick={() => setOpen((v) => !v)}
-        title={peak > 0 ? `OpenCode free — cao nhất ${peak.toFixed(0)}% hạn mức/ngày` : 'OpenCode — Model free'}
+        onClick={toggle}
         aria-label="Hạn mức model free OpenCode"
         className={`cursor-pointer relative h-12 w-12 grid place-items-center rounded-full glass transition-all hover:bg-white/5 ${
-          open ? 'ring-1 ring-accent-violet/50' : ''
+          show ? 'ring-1 ring-accent-violet/50' : ''
         }`}
       >
         <span className="relative h-12 w-12 grid place-items-center">
@@ -108,7 +92,7 @@ export function OpenCodeQuota() {
         </span>
       </button>
 
-      {open ? (
+      {show ? (
         <div className="absolute right-0 top-0 mr-[72px] z-50 w-[min(92vw,460px)] max-h-[72vh] overflow-y-auto rounded-2xl border border-obsidian-border bg-obsidian-900/95 backdrop-blur-2xl p-5 shadow-[0_24px_70px_-12px_rgba(0,0,0,0.8)] ring-1 ring-white/5">
           <div className="flex items-center justify-between -m-1 mb-2">
             <div className="flex items-center gap-2">
@@ -130,7 +114,7 @@ export function OpenCodeQuota() {
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button
-                onClick={() => setOpen(false)}
+                onClick={close}
                 title="Đóng"
                 className="cursor-pointer p-1.5 rounded-lg text-obsidian-muted hover:text-obsidian-text hover:bg-obsidian-800/70 transition-colors"
               >
