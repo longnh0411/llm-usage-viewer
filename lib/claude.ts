@@ -108,10 +108,13 @@ function firstUserText(d: Record<string, unknown>): string | null {
   return text.slice(0, 120);
 }
 
-function parseClaudeFile(file: string, projectIdFb: string, st: SessionState): void {
-  const raw = fs.readFileSync(file, 'utf8');
-  for (const line of raw.split('\n')) {
-    if (!line.trim()) continue;
+/** Chỉ 3 loại dòng JSONL mà viewer cần — lọc bằng regex trước khi JSON.parse
+ *  (56k dòng → 18.5k, JSON.parse là phần tốn nhất). */
+const NEEDED_TYPE = /"type":"(?:assistant|ai-title|user)"/;
+
+function parseClaudeLines(lines: string[], st: SessionState): void {
+  for (const line of lines) {
+    if (!NEEDED_TYPE.test(line)) continue;
     let d: Record<string, unknown>;
     try {
       d = JSON.parse(line) as Record<string, unknown>;
@@ -130,6 +133,14 @@ function parseClaudeFile(file: string, projectIdFb: string, st: SessionState): v
     const type = d.type;
     if (type === 'ai-title' && typeof d.aiTitle === 'string') {
       st.title = d.aiTitle;
+      continue;
+    }
+    if (type === 'user') {
+      if (d.isMeta) continue;
+      if (!st.firstUserTitle) {
+        const t = firstUserText(d);
+        if (t) st.firstUserTitle = t;
+      }
       continue;
     }
     if (type !== 'assistant') continue;
@@ -157,35 +168,136 @@ function parseClaudeFile(file: string, projectIdFb: string, st: SessionState): v
       model: typeof m.model === 'string' ? m.model : null,
       tools,
     });
-    if (!st.firstUserTitle) {
-      // không đọc user từ file assistant-only — lưu tạm qua file
-    }
-    void projectIdFb;
   }
 }
 
-function parseFirstUser(file: string): string | null {
-  try {
-    const raw = fs.readFileSync(file, 'utf8');
-    for (const line of raw.split('\n')) {
-      if (!line.trim()) continue;
-      try {
-        const d = JSON.parse(line) as Record<string, unknown>;
-        if (d.type !== 'user' || d.isMeta) continue;
-        const t = firstUserText(d);
-        if (t) return t;
-      } catch {
-        continue;
+/** Kết quả parse 1 file jsonl — cache theo offset byte đã đọc để chỉ đọc phần mới. */
+interface ParsedFile {
+  title: string | null;
+  firstUserTitle: string | null;
+  cwd: string | null;
+  created: number | null;
+  updated: number | null;
+  usage: { mid: string; startedAt: number; model: string | null; input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number; tools: { id: string; name: string }[] }[];
+}
+
+/** cache mỗi file: byte đã đọc từ đĩa + phần dư chưa hoàn chỉnh + kết quả parse tích luỹ */
+const fileCache = new Map<
+  string,
+  { readPos: number; carry: Buffer; st: SessionState; usage: Map<string, ParsedFile['usage'][number]> }
+>();
+
+/**
+ * File jsonl của Claude Code là append-only (đã kiểm: 64KB đầu mọi file
+ * không đổi khi file lớn lên) → chỉ đọc phần mới thay vì parse lại toàn bộ.
+ * Nếu size < readPos (file bị truncate/ghi lại) → đọc lại từ đầu.
+ */
+function parseClaudeFile(file: string, size: number): ParsedFile {
+  let c = fileCache.get(file);
+  if (!c || size < c.readPos) {
+    c = {
+      readPos: 0,
+      carry: Buffer.alloc(0),
+      st: {
+        lastUsage: new Map(),
+        title: null,
+        firstUserTitle: null,
+        cwd: null,
+        created: null,
+        updated: null,
+      },
+      usage: new Map(),
+    };
+    fileCache.set(file, c);
+  }
+  if (size === c.readPos) {
+    return { ...c.st, usage: [...c.usage.values()] };
+  }
+
+  let all: Buffer;
+  if (c.readPos === 0 && !c.carry.length) {
+    // lần đầu: readFileSync nhanh gấp 5 lần manual readSync chunks
+    all = fs.readFileSync(file);
+    c.readPos = all.length;
+  } else {
+    const fd = fs.openSync(file, 'r');
+    const chunks: Buffer[] = c.carry.length ? [c.carry] : [];
+    const want = size - c.readPos;
+    try {
+      let consumed = 0;
+      while (consumed < want) {
+        const sizeChunk = Math.min(want - consumed, 4 << 20);
+        const buf = Buffer.alloc(sizeChunk);
+        const n = fs.readSync(fd, buf, 0, sizeChunk, c.readPos + consumed);
+        if (n <= 0) break;
+        chunks.push(buf.subarray(0, n));
+        consumed += n;
       }
+      c.readPos += consumed;
+    } finally {
+      fs.closeSync(fd);
     }
-  } catch {
-    return null;
+    all = Buffer.concat(chunks);
   }
-  return null;
+
+  const nl = all.lastIndexOf(0x0a);
+  if (nl < 0) {
+    // chưa có dòng hoàn chỉnh nào → giữ lại byte cho lần sau
+    c.carry = all;
+    return { ...c.st, usage: [...c.usage.values()] };
+  }
+  const complete = all.subarray(0, nl + 1);
+  c.carry = all.subarray(nl + 1);
+
+  // Chỉ decode dòng thực sự cần: dòng nào chứa "type":"assistant|ai-title|user"
+  // mới decode (Buffer.includes so khớp byte, không tạo string cho dòng khác).
+  // decode toàn bộ 180MB mất 3.3s, quét byte + decode 19k dòng chỉ mất ~2s.
+  const lines: string[] = [];
+  {
+    let start = 0;
+    while (start <= complete.length) {
+      const end = complete.indexOf(0x0a, start);
+      const seg = complete.subarray(start, end < 0 ? complete.length : end);
+      if (seg.length > 0) {
+        if (
+          seg.includes('"type":"assistant"') ||
+          seg.includes('"type":"ai-title"') ||
+          seg.includes('"type":"user"')
+        ) {
+          lines.push(seg.toString('utf8'));
+        }
+      }
+      if (end < 0) break;
+      start = end + 1;
+    }
+  }
+  const before = new Map(c.st.lastUsage);
+  parseClaudeLines(lines, c.st);
+
+  // chỉ message mới hoặc bản streaming mới hơn mới cần cập nhật
+  for (const [mid, rec] of c.st.lastUsage) {
+    if (before.get(mid) === rec) continue;
+    const num = (k: string): number => {
+      const v = rec.usage[k];
+      return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+    };
+    c.usage.set(mid, {
+      mid,
+      startedAt: rec.startedAt,
+      model: rec.model,
+      input: num('input_tokens'),
+      output: num('output_tokens'),
+      reasoning: num('reasoning_tokens'),
+      cacheRead: num('cache_read_input_tokens'),
+      cacheWrite: num('cache_creation_input_tokens'),
+      tools: rec.tools,
+    });
+  }
+
+  return { ...c.st, usage: [...c.usage.values()] };
 }
 
-function buildClaudeDb(): Database {
-  const files = listClaudeFiles();
+function buildClaudeDb(files: { file: string; mtimeMs: number; size: number }[]): Database {
   const db = new Database(':memory:');
   db.exec(CLAUDE_TABLE_DDL);
 
@@ -212,47 +324,33 @@ function buildClaudeDb(): Database {
       const sessionId = path.basename(f.file, '.jsonl');
       if (seen.has(sessionId)) continue;
       seen.add(sessionId);
-      const st: SessionState = {
-        lastUsage: new Map(),
-        title: null,
-        firstUserTitle: null,
-        cwd: null,
-        created: null,
-        updated: null,
-      };
-      parseClaudeFile(f.file, sessionId, st);
-      if (st.lastUsage.size === 0) continue; // phiên rỗng — viewer tự lọc, bỏ hẳn
+      const p = parseClaudeFile(f.file, f.size);
+      if (p.usage.length === 0) continue; // phiên rỗng — viewer tự lọc, bỏ hẳn
 
-      const title = st.title ?? st.firstUserTitle ?? parseFirstUser(f.file);
-      insSession.run(sessionId, st.cwd, title, st.created ?? 0, st.updated ?? 0);
+      const title = p.title ?? p.firstUserTitle;
+      insSession.run(sessionId, p.cwd, title, p.created ?? 0, p.updated ?? 0);
 
-      for (const [mid, rec] of st.lastUsage) {
-        const num = (k: string): number => {
-          const v = rec.usage[k];
-          return typeof v === 'number' && Number.isFinite(v) ? v : 0;
-        };
+      for (const rec of p.usage) {
         // Claude: input_tokens = CHỈ token mới (tách riêng cache_read/cache_creation).
         // ZCode: input_tokens = TỔNG context gửi đi (bao gồm cả cache).
         // → chuẩn hoá: zc_input = claude_in + cacheR + cacheW để công thức "fresh = input − cacheRead" giữ nguyên.
-        const cacheRead = num('cache_read_input_tokens');
-        const cacheWrite = num('cache_creation_input_tokens');
-        const inputTotal = num('input_tokens') + cacheRead + cacheWrite;
+        const inputTotal = rec.input + rec.cacheRead + rec.cacheWrite;
         insUsage.run(
-          `${sessionId}:${mid}`,
+          `${sessionId}:${rec.mid}`,
           sessionId,
-          mid,
+          rec.mid,
           rec.model,
           rec.startedAt,
           rec.startedAt,
           rec.tools.length,
           inputTotal,
-          num('output_tokens'),
-          num('reasoning_tokens'),
-          cacheRead,
-          cacheWrite,
+          rec.output,
+          rec.reasoning,
+          rec.cacheRead,
+          rec.cacheWrite,
         );
         for (const t of rec.tools) {
-          insTool.run(`${sessionId}:${mid}:${t.id}`, sessionId, mid, t.id, t.name, rec.startedAt);
+          insTool.run(`${sessionId}:${rec.mid}:${t.id}`, sessionId, rec.mid, t.id, t.name, rec.startedAt);
         }
       }
     }
@@ -301,7 +399,22 @@ export function openClaudeDb(): Database {
   const files = listClaudeFiles();
   const fp = fingerprint(files);
   if (cache && sameFingerprint(cache.files, fp)) return cache.db;
-  const db = buildClaudeDb();
+
+  // Stale-while-revalidate: file jsonl vừa đổi (Claude Code đang chạy) → nếu
+  // rebuild ngay thì mọi API khác phải xếp hàng sau (build chặn event loop).
+  // Trả DB cũ (lệch vài trăm ms, không ai thấy) và rebuild ở tick sau.
+  if (cache) {
+    setTimeout(() => {
+      const f2 = listClaudeFiles();
+      const fp2 = fingerprint(f2);
+      if (cache && !sameFingerprint(cache.files, fp2)) {
+        cache = { files: fp2, db: buildClaudeDb(f2) };
+      }
+    }, 0);
+    return cache.db;
+  }
+
+  const db = buildClaudeDb(files);
   cache = { files: fp, db };
   return db;
 }

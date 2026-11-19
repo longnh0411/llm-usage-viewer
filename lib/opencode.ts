@@ -45,7 +45,9 @@ export function opencodeDbPath(): string {
 
 function statFiles(file: string): fs.Stats[] {
   const out: fs.Stats[] = [];
-  for (const f of [file, `${file}-wal`, `${file}-shm`]) {
+  // KHÔNG gồm -shm: đó chỉ là shared-memory index, mtime của nó đổi mỗi lần
+  // có reader → fingerprint luôn khác → rebuild DB 1.2s dù dữ liệu không đổi.
+  for (const f of [file, `${file}-wal`]) {
     try {
       out.push(fs.statSync(f));
     } catch {
