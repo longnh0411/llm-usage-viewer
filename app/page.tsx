@@ -207,7 +207,7 @@ export default function DashboardPage() {
       <div className="w-full flex-1 min-h-0 overflow-y-auto xl:overflow-hidden flex flex-col gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6">
         <main className="flex-1 min-h-0 min-w-0">
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 xl:h-full">
-        <div className="min-w-0 space-y-6 xl:h-full xl:overflow-hidden">
+        <div className="min-w-0 space-y-6 xl:h-full xl:overflow-hidden rounded-xl bg-[#fafafa] dark:bg-obsidian-900 p-4">
         {/* ===================== HẠN MỨC PROVIDER ===================== */}
         <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
 
@@ -298,7 +298,7 @@ export default function DashboardPage() {
         )}
         </div>
 
-        <aside className="min-w-0 xl:h-full xl:overflow-y-auto xl:pr-1">
+        <aside className="min-w-0 xl:h-full xl:overflow-y-auto rounded-xl bg-[#fafafa] dark:bg-obsidian-900 p-4">
         {sources.length > 0 ? (
           <>
             {/* ===================== SESSIONS ===================== */}
