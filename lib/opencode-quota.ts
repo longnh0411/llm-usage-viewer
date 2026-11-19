@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 import { opencodeDbPath } from './opencode';
 import type { OpencodeFreeModelQuota, OpencodeFreeQuotaSnapshot } from './types-opencode-quota';
 
@@ -69,7 +69,7 @@ interface UsageRow {
 }
 
 function readTodayUsage(startMs: number, endMs: number): UsageRow[] {
-  const db = new Database(opencodeDbPath(), { readonly: true, fileMustExist: true });
+  const db = new Database(opencodeDbPath(), { readonly: true });
   try {
     return db
       .prepare(

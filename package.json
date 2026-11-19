@@ -4,15 +4,14 @@
   "private": true,
   "description": "Web viewer cho lịch sử phiên ZCode: token input/output/cache theo session, turn, tool, agent",
   "engines": {
-    "node": ">=22"
+    "bun": ">=1.4.0"
   },
   "scripts": {
-    "dev": "next dev -H 127.0.0.1 -p 3110",
-    "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 3111"
+    "dev": "bun --bun next dev -H 127.0.0.1 -p 3110",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start -H 127.0.0.1 -p 3111"
   },
   "dependencies": {
-    "better-sqlite3": "^12.4.1",
     "lucide-react": "^1.59.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
@@ -21,14 +20,11 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.14",
-    "@types/better-sqlite3": "^7.6.13",
+    "@types/bun": "^1.4.4",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "tailwindcss": "^4.1.16",
     "typescript": "^5.9.3"
-  },
-  "allowScripts": {
-    "better-sqlite3@12.11.1": true
   }
 }

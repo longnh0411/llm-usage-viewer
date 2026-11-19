@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Gauge, History, ScrollText } from 'lucide-react';
 import type { ContextMessage, ContextWindowInfo, SessionContext } from '@/lib/types';
 import { fmtInt, fmtDateTime, fmtTokens } from '@/lib/format';
-import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { SkeletonBlock } from '@/app/components/SkeletonBlock';
 
 interface Props {
   sessionId: string | null;

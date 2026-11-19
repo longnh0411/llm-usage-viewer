@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type ProviderKeyName = 'ollama' | 'charm' | 'zcode' | 'commandcode';
+export type ProviderKeyName = 'ollama' | 'zcode' | 'commandcode';
 
 /** Key lưu trong file (data/ đã gitignore) — nguồn DUY NHẤT, không đọc từ .env. */
 const KEYS_FILE = path.join(process.cwd(), 'data', 'provider-keys.json');
@@ -12,7 +12,7 @@ function readAll(): Partial<Record<ProviderKeyName, string>> {
     const raw = JSON.parse(fs.readFileSync(KEYS_FILE, 'utf8')) as Record<string, string>;
     if (!raw || typeof raw !== 'object') return {};
     const out: Partial<Record<ProviderKeyName, string>> = {};
-    for (const name of ['ollama', 'charm', 'zcode', 'commandcode'] as ProviderKeyName[]) {
+    for (const name of ['ollama', 'zcode', 'commandcode'] as ProviderKeyName[]) {
       const v = raw[name] ?? raw[name.toUpperCase() + '_API_KEY'];
       if (typeof v === 'string' && v.trim()) out[name] = v.trim();
     }

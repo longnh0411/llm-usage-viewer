@@ -9,7 +9,7 @@ interface KeyStatus {
 }
 
 const PROVIDERS: {
-  id: 'ollama' | 'charm' | 'zcode' | 'commandcode';
+  id: 'ollama' | 'zcode' | 'commandcode';
   name: string;
   hint: string;
   link: string;
@@ -25,14 +25,6 @@ const PROVIDERS: {
     linkText: 'ollama.com/settings/keys',
     logo: '/brands/ollama.svg',
     logoClass: 'invert',
-  },
-  {
-    id: 'charm',
-    name: 'Charm Hyper',
-    hint: 'sk-hyper-… lấy ở dashboard Charm',
-    link: 'https://hyper.charm.land/docs/api/credits.html',
-    linkText: 'hyper.charm.land/docs',
-    logo: '/brands/charm.png',
   },
   {
     id: 'zcode',

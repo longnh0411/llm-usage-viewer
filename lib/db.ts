@@ -1,7 +1,7 @@
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 
 export const DB_FILENAME = 'db.sqlite';
 
@@ -41,7 +41,7 @@ export function machineLabel(): string {
 }
 
 /** Mở connection SQLite chỉ-đọc (WAL cho phép nhiều reader cùng lúc, không lock app ZCode). */
-export function openReadonly(file: string) {
-  // serverExternalPackages: 'better-sqlite3' đảm bảo import này ở runtime, không bị bundle
-  return new Database(file, { readonly: true, fileMustExist: true });
+export function openReadonly(file: string): Database {
+  // readonly: true đã ném SQLITE_CANTOPEN khi file thiếu (tương đương fileMustExist).
+  return new Database(file, { readonly: true });
 }

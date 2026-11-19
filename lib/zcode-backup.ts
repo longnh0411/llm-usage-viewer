@@ -1,6 +1,6 @@
 /**
  * Đồng bộ data ZCode giữa 2 máy qua GitHub Release (giống backup MongoDB):
- *   - EXPORT (máy có ZCode): snapshot db.sqlite (sqlite backup API — an toàn khi ZCode đang chạy)
+ *   - EXPORT (máy có ZCode): snapshot db.sqlite (VACUUM INTO — an toàn khi ZCode đang chạy)
  *     + config/memories/agents (+ tuỳ chọn plugins/artifacts/rollout/image-cache/exec)
  *     → tar.gz → upload lên release tag cuộn `zcode-data`.
  *   - RESTORE (máy kia): tải asset mới nhất của tag `zcode-data` → extract đè vào ~/.zcode/cli
@@ -9,7 +9,7 @@
  * Repo: env ZCODE_BACKUP_REPO hoặc parse `git remote get-url origin`.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -177,9 +177,11 @@ export function startExportJob(includeHeavy: boolean): { ok: boolean; jobId?: st
     rmSync(staging, { recursive: true, force: true });
     mkdirSync(path.join(staging, 'cli', 'db'), { recursive: true });
 
-    log(job, 'Chụp snapshot db bằng sqlite backup API (an toàn khi ZCode đang chạy)…');
+    log(job, 'Chụp snapshot db bằng VACUUM INTO (an toàn khi ZCode đang chạy)…');
     const conn = new Database(db, { readonly: true });
-    await conn.backup(path.join(staging, 'cli', 'db', 'db.sqlite'));
+    // bun:sqlite không có backup() của better-sqlite3 — VACUUM INTO tạo bản sao
+    // nhất quán (đọc được cả phần WAL chưa checkpoint) và không ghi vào db nguồn.
+    conn.run(`VACUUM INTO '${path.join(staging, 'cli', 'db', 'db.sqlite').replace(/'/g, "''")}'`);
     conn.close();
     log(job, `Snapshot: ${(statSync(path.join(staging, 'cli', 'db', 'db.sqlite')).size / 1e6).toFixed(0)} MB`);
 

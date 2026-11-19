@@ -14,7 +14,7 @@ import {
 import { BarChart3 } from 'lucide-react';
 import type { DailyRow } from '@/lib/types-daily';
 import { fmtInt, fmtTokens, fmtExact } from '@/lib/format';
-import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { SkeletonBlock } from '@/app/components/SkeletonBlock';
 
 export interface DailyTotals {
   fresh: number;

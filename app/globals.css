@@ -29,9 +29,9 @@
 
   /* ---- Liquid Glass (macOS Tahoe style) ---- */
   --glass-blur: 22px;
-  --glass-bg: rgba(18, 23, 38, 0.52);
-  --glass-bg-strong: rgba(10, 14, 24, 0.68);
-  --glass-bg-thin: rgba(255, 255, 255, 0.07);
+  --glass-bg: rgba(14, 18, 27, 0.58);
+  --glass-bg-strong: rgba(10, 13, 20, 0.76);
+  --glass-bg-thin: rgba(14, 18, 27, 0.46);
   --glass-hover-add: rgba(255, 255, 255, 0.055);
   --glass-border-soft: rgba(255, 255, 255, 0.09);
   --glass-border-strong: rgba(255, 255, 255, 0.16);

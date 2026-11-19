@@ -5,7 +5,7 @@ import { Activity, Gauge } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { LiveBucket, LiveFeed, Usage } from '@/lib/types';
 import { fmtInt, fmtMs, fmtTokens } from '@/lib/format';
-import { SkeletonBlock } from '@/components/SkeletonBlock';
+import { SkeletonBlock } from '@/app/components/SkeletonBlock';
 
 interface Props {
   sessionId: string | null;

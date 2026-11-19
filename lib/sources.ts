@@ -1,7 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import type Database from 'better-sqlite3';
-import { DB_FILENAME, dbDir, machineLabel, openReadonly } from './db';
+import type { Database } from 'bun:sqlite';
+import { openReadonly } from './db';
 import { CLAUDE_SOURCE_ID, claudeSourceInfo, openClaudeDb } from './claude';
 import { OPENCODE_SOURCE_ID, opencodeSourceInfo, openOpencodeDb } from './opencode';
 
@@ -20,31 +18,15 @@ export interface SourceInfo {
   isSelf: boolean;
 }
 
-const connections = new Map<string, Database.Database>();
+const connections = new Map<string, Database>();
 
 export function liveSourceId(): string {
   return 'live';
 }
 
-/** Liệt kê nguồn của máy: DB sống ZCode + Claude Code (jsonl) — snapshot đã gỡ (27/10/2026). */
+/** Liệt kê nguồn của máy: Claude Code (jsonl) + OpenCode (sqlite). */
 export function listSources(): SourceInfo[] {
   const out: SourceInfo[] = [];
-
-  const livePath = path.join(dbDir(), DB_FILENAME);
-  try {
-    const st = fs.statSync(livePath);
-    out.push({
-      id: liveSourceId(),
-      kind: 'live',
-      label: machineLabel(),
-      file: livePath,
-      sizeBytes: st.size,
-      mtimeMs: st.mtimeMs,
-      isSelf: true,
-    });
-  } catch {
-    // máy này không có DB ZCode — chỉ còn Claude Code nếu có jsonl
-  }
 
   const claude = claudeSourceInfo();
   if (claude) out.push(claude);
@@ -60,7 +42,7 @@ export function findSource(id: string): SourceInfo | undefined {
 }
 
 /** Mở connection readonly + cache theo source id. Ném Error nếu thiếu nguồn/DB hỏng. */
-export function openSource(id: string): Database.Database {
+export function openSource(id: string): Database {
   // Claude: mở QUA openClaudeDb() mỗi lần — nó tự cache theo fingerprint jsonl,
   // đặt trước check connections để session mới (jsonl đổi) được rebuild.
   if (id === CLAUDE_SOURCE_ID) {

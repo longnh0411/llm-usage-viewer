@@ -4,7 +4,7 @@ import { getZcodeQuotaSnapshot } from '@/lib/zcode-quota';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Hạn mức ZCode (Z.ai coding plan) — poll từ nút donut ở dock phải. */
+/** Hạn mức ZCode (Z.ai coding plan) — poll từ nút donut trên menu. */
 export async function GET(): Promise<NextResponse> {
   try {
     return NextResponse.json(await getZcodeQuotaSnapshot());

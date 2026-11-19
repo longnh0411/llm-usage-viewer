@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 import type { SourceInfo } from './sources';
 
 /**
@@ -184,7 +184,7 @@ function parseFirstUser(file: string): string | null {
   return null;
 }
 
-function buildClaudeDb(): Database.Database {
+function buildClaudeDb(): Database {
   const files = listClaudeFiles();
   const db = new Database(':memory:');
   db.exec(CLAUDE_TABLE_DDL);
@@ -265,7 +265,7 @@ function buildClaudeDb(): Database.Database {
 
 interface ClaudeCache {
   files: Map<string, string>;
-  db: Database.Database;
+  db: Database;
 }
 let cache: ClaudeCache | null = null;
 
@@ -297,7 +297,7 @@ export function claudeSourceInfo(): SourceInfo | null {
   };
 }
 
-export function openClaudeDb(): Database.Database {
+export function openClaudeDb(): Database {
   const files = listClaudeFiles();
   const fp = fingerprint(files);
   if (cache && sameFingerprint(cache.files, fp)) return cache.db;

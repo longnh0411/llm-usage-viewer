@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { Database, SQLQueryBindings } from 'bun:sqlite';
 import { contextWindowFor } from './context-window';
 import type { DailyRow } from './types-daily';
 import type {
@@ -53,9 +53,9 @@ export interface ListSessionsResult {
   hiddenEmpty: number;
 }
 
-export function listSessions(db: Database.Database, opts: ListSessionsOpts = {}): ListSessionsResult {
+export function listSessions(db: Database, opts: ListSessionsOpts = {}): ListSessionsResult {
   const where: string[] = [];
-  const params: unknown[] = [];
+  const params: SQLQueryBindings[] = [];
   if (opts.q) {
     const pat = likePattern(opts.q);
     where.push("(s.title LIKE ? ESCAPE '\\' OR s.directory LIKE ? ESCAPE '\\')");
@@ -272,7 +272,7 @@ function tzOffsetMs(tz: string, utcMiddayToday: number): number {
 }
 
 /** Gộp model_usage thành timeline: mode 'hour' (cột theo giờ) hoặc 'day' (n ngày quá khứ; count<0 = toàn bộ). */
-export function usageTimeline(db: Database.Database, opts: TimelineOpts): DailyRow[] {
+export function usageTimeline(db: Database, opts: TimelineOpts): DailyRow[] {
   const tz = opts.tz && opts.tz.trim() ? opts.tz.trim() : 'Asia/Ho_Chi_Minh';
   const now = Date.now();
 
@@ -378,7 +378,7 @@ const emptyUsage = (): Usage => ({
   toolCalls: 0,
 });
 
-function usageOf(db: Database.Database, sessionId: string): Usage {
+function usageOf(db: Database, sessionId: string): Usage {
   const r = db
     .prepare(
       `SELECT COUNT(*) AS reqCount, SUM(input_tokens) AS input, SUM(output_tokens) AS output,
@@ -402,7 +402,7 @@ export function sessionNotFound(): Error {
   return new Error('Session không tồn tại trong nguồn dữ liệu này');
 }
 
-export function getSessionDetail(db: Database.Database, id: string): SessionDetail {
+export function getSessionDetail(db: Database, id: string): SessionDetail {
   const row = db
     .prepare(
       `SELECT id, title, directory, task_type AS taskType, time_created AS created,
@@ -686,7 +686,7 @@ const notAvailable = (reason: string): LiveFeed => ({
 });
 
 /** Cột timestamp miligiây của live DB (first_token_at/duration_ms) — claude adapter không có. */
-function hasLiveColumns(db: Database.Database): boolean {
+function hasLiveColumns(db: Database): boolean {
   try {
     db.prepare('SELECT first_token_at, completed_at, duration_ms FROM model_usage LIMIT 0').all();
     return true;
@@ -696,7 +696,7 @@ function hasLiveColumns(db: Database.Database): boolean {
 }
 
 /** Nạp feed realtime của 1 phiên: tổng token + buckets token/s 60 giây cũ → mới + request mới nhất. */
-export function getLiveFeed(db: Database.Database, id: string, windowSec = 60): LiveFeed {
+export function getLiveFeed(db: Database, id: string, windowSec = 60): LiveFeed {
   if (!hasLiveColumns(db)) {
     return notAvailable('Nguồn này không ghi được real-time (chỉ có DB live của máy này)');
   }
@@ -775,7 +775,7 @@ export function getLiveFeed(db: Database.Database, id: string, windowSec = 60): 
 
 /* ---------- context (transcript) của phiên — đọc message + part (chỉ live) ---------- */
 
-function hasTables(db: Database.Database, tables: string[]): boolean {
+function hasTables(db: Database, tables: string[]): boolean {
   const names = new Set(
     (
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]
@@ -788,7 +788,7 @@ const CLIP = 240;
 
 /** N transcript của phiên: user prompt → assistant (text/reasoning gập/tool) — chỉ DB live có bảng message/part. */
 export function getSessionContext(
-  db: Database.Database,
+  db: Database,
   id: string,
   limit = 40,
   beforeSeq?: number,
@@ -804,7 +804,7 @@ export function getSessionContext(
   }
 
   const maxLoad = Math.min(200, Math.max(10, limit));
-  const params: unknown[] = [id];
+  const params: SQLQueryBindings[] = [id];
   let olderWhere = '';
   if (beforeSeq !== undefined && beforeSeq !== null) {
     olderWhere = ' AND sequence < ?';
@@ -925,7 +925,7 @@ export function getSessionContext(
 
 /** Context window của phiên: input_tokens request hoàn tất MỚI NHẤT / limit theo model catalog ZCode. */
 export function getSessionContextWindow(
-  db: Database.Database,
+  db: Database,
   id: string,
 ): ContextWindowInfo | null {
   try {

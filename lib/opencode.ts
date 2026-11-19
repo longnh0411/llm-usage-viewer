@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 import type { SourceInfo } from './sources';
 
 /**
@@ -94,8 +94,8 @@ interface OcToolRow {
   outputBytes: number;
 }
 
-function buildOpencodeDb(file: string): Database.Database {
-  const src = new Database(file, { readonly: true, fileMustExist: true });
+function buildOpencodeDb(file: string): Database {
+  const src = new Database(file, { readonly: true });
   const db = new Database(':memory:');
   db.exec(OPENCODE_TABLE_DDL);
 
@@ -320,7 +320,7 @@ function buildOpencodeDb(file: string): Database.Database {
 
 interface OpencodeCache {
   fp: string;
-  db: Database.Database;
+  db: Database;
 }
 let cache: OpencodeCache | null = null;
 
@@ -346,7 +346,7 @@ export function opencodeSourceInfo(): SourceInfo | null {
   };
 }
 
-export function openOpencodeDb(): Database.Database {
+export function openOpencodeDb(): Database {
   const file = opencodeDbPath();
   const fp = fingerprint(file);
   if (cache && cache.fp === fp) return cache.db;

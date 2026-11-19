@@ -27,7 +27,8 @@
         "./*"
       ]
     },
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "types": ["bun"]
   },
   "include": [
     "next-env.d.ts",

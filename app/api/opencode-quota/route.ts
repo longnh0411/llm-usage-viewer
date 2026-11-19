@@ -4,7 +4,7 @@ import { getOpencodeFreeQuotaSnapshot } from '@/lib/opencode-quota';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Hạn mức model free của OpenCode (ước tính từ DB local) — poll từ donut ở dock phải. */
+/** Hạn mức model free của OpenCode (ước tính từ DB local) — poll từ donut trên menu. */
 export async function GET(): Promise<NextResponse> {
   try {
     return NextResponse.json(await getOpencodeFreeQuotaSnapshot());

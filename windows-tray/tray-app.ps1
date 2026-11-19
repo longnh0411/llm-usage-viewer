@@ -34,7 +34,7 @@ function Start-Server {
     if (Test-Port $Port) { return $true }   # server da chay tu truoc
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName         = 'cmd.exe'
-    $psi.Arguments        = "/c npx next start -H 127.0.0.1 -p $Port > `"$LogFile`" 2>&1"
+    $psi.Arguments        = "/c bun --bun next start -H 127.0.0.1 -p $Port > `"$LogFile`" 2>&1"
     $psi.WorkingDirectory = $RepoDir
     $psi.UseShellExecute  = $false
     $psi.CreateNoWindow   = $true

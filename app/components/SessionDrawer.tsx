@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 import type { SessionDetail, SourceInfoDto } from '@/lib/types';
 import { fmtBytes, fmtDateTime, fmtExact, fmtInt, fmtMs, fmtRelative, fmtTokens } from '@/lib/format';
-import { SkeletonBlock } from '@/components/SkeletonBlock';
-import { LiveTokens } from '@/components/LiveTokens';
-import { SessionContext } from '@/components/SessionContext';
+import { SkeletonBlock } from '@/app/components/SkeletonBlock';
+import { LiveTokens } from '@/app/components/LiveTokens';
+import { SessionContext } from '@/app/components/SessionContext';
 
 interface Props {
   openId: string | null;

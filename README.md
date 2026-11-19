@@ -7,7 +7,7 @@ Web app **chỉ-đọc** liệt kê lịch sử phiên làm việc của **ZCode
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
-- **Hạn mức Ollama / Charm / Command Code / ZCode / OpenCode free (dock phải)**: cột icon donut bên phải dashboard — vòng % dùng quanh logo, click → popup hạn mức. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Charm: `GET /v1/credits` (Hypercredit còn lại, % tuần theo env `CHARM_WEEKLY_CREDITS`). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (dock phải), lưu ở `data/provider-keys.json`; KHÔNG đọc key từ `.env`.
+- **Hạn mức Ollama / Command Code / ZCode / OpenCode free (card trong content)**: 4 card ở đầu dashboard — avatar tròn provider + các dòng thanh tiến trình `5h` / `Tuần` và % đã dùng trực tiếp, không cần hover/click. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (cạnh tiêu đề card hạn mức), lưu ở `data/provider-keys.json`; KHÔNG đọc key từ `.env`.
 
 > **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB và nguồn **OpenCode** (adapter dựng lại bảng `message`/`part` từ DB của OpenCode).
 
@@ -25,13 +25,13 @@ App chỉ **mở SQLite ở chế độ readonly** — không bao giờ ghi/xóa
 
 ## Chạy
 
-App chỉ cần **Node 22+**, chạy thẳng (không dùng Docker):
+App chỉ cần **Bun 1.4+**, chạy thẳng (không dùng Docker):
 
 ```bash
-npm install
-npm run dev          # http://127.0.0.1:3110 (chế độ dev)
+bun install
+bun run dev          # http://127.0.0.1:3110 (chế độ dev)
 # hoặc bản production nhẹ hơn:
-npm run build && npm start   # http://127.0.0.1:3111
+bun run build && bun run start   # http://127.0.0.1:3111
 ```
 
 Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR` trong `.env`.
@@ -40,12 +40,13 @@ Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nế
 - Tạo file `.env` (đã gitignore) cùng thư mục repo và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
   - Linux/macOS: `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
   - Windows: `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
-- `better-sqlite3` tự tải binary prebuilt khi `npm install` (Windows/Linux/mac đều có; nếu lỗi mới cần build tools).
+- Đọc DB bằng **`bun:sqlite`** (built-in của Bun) — không cần native addon, không cần build tools.
+  - `bun --bun` ép Next chạy trên **runtime Bun** (cần thiết: `bun:sqlite` chỉ có trong Bun).
 - **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang.
 
 ## Tự khởi động khi bật máy (Ubuntu/Linux)
 
-Repo có `start.sh` — tự `npm run build` nếu chưa có `.next/BUILD_ID`, rồi `npm start` ở port 3111. systemd **user service** `~/.config/systemd/user/llm-usage-viewer.service` gọi script này:
+Repo có `start.sh` — tự `bun run build` nếu chưa có `.next/BUILD_ID`, rồi `bun run start` ở port 3111. systemd **user service** `~/.config/systemd/user/llm-usage-viewer.service` gọi script này:
 
 ```bash
 systemctl --user enable --now llm-usage-viewer.service
@@ -55,7 +56,7 @@ journalctl --user -u llm-usage-viewer.service -f   # xem log
 
 - Đã bật `loginctl enable-linger $USER` → service chạy ngay khi bật máy, **không cần đăng nhập**.
 - `.env` được nạp qua `EnvironmentFile` trong unit.
-- Sau khi pull code mới: `npm install` (nếu đổi deps) → `npm run build` → `systemctl --user restart llm-usage-viewer.service`.
+- Sau khi pull code mới: `bun install` (nếu đổi deps) → `bun run build` → `systemctl --user restart llm-usage-viewer.service`.
 - macOS: thêm vào Login Items.
 
 ## Icon desktop (Ubuntu)
@@ -102,15 +103,16 @@ Picker "Nguồn" có thêm **OpenCode (SQLite)** nếu máy có `~/.local/share/
 
 - `app/manifest.ts` — manifest Next native (`/manifest.webmanifest`): cài home screen kiểu standalone, theme `#18181b`, icon maskable.
 - `public/sw.js` — service worker: static `.next/static` + `/icons` **cache-first**; navigation **network-first** fallback cache; `/api/*` luôn đi mạng (số liệu thống kê phải tươi). Auto-update: install bỏ qua chờ → `controllerchange` → trang tự reload đúng 1 lần.
-- `components/PwaRegister.tsx` — đăng ký SW + lắng nghe controllerchange; lỗi đăng ký không phá app.
-- Icons tự sinh bằng `node scripts/gen-icons.mjs` (PNG encoder thuần node, không cần sharp/canvas) — đổi logo thì sửa hàm `drawIcon` rồi chạy lại; `app/icon.png` là favicon (Next tự serve).
+- `app/components/PwaRegister.tsx` — đăng ký SW + lắng nghe controllerchange; lỗi đăng ký không phá app.
+- Icons tự sinh bằng `bun scripts/gen-icons.mjs` (PNG encoder thuần JS, không cần sharp/canvas) — đổi logo thì sửa hàm `drawIcon` rồi chạy lại; `app/icon.png` là favicon (Next tự serve).
 
 ## Cấu trúc
 
 ```
 app/                    # Next.js App Router (page + api routes)
                       # dashboard = card view, subagent inline trong card cha
-components/             # DailyChart, OllamaQuota/CharmQuota/CommandCodeQuota (dock hạn mức), QuotaRail, SessionDrawer, LiveTokens, SessionContext
+  components/           # DailyChart, QuotaCards (4 card hạn mức trong content), SessionDrawer, LiveTokens, SessionContext
+                      # DashboardHeader, KpiCard, SessionCard — các khối UI tách từ app/page.tsx
 lib/
   db.ts                 # đường dẫn + openReadonly
   sources.ts            # registry nguồn (live + claude jsonl + opencode sqlite), cache connection
@@ -118,7 +120,7 @@ lib/
   queries.ts            # SQL gộp: sessions / turns / tools phân bổ / agents / parts
   types.ts, format.ts
 windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
-start.sh                # chạy trực tiếp bằng Node (systemd/desktop icon dùng)
+start.sh                # chạy trực tiếp bằng Bun (systemd/desktop icon dùng)
 scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
 tray/                   # AppIndicator icon thanh trên cùng (Ubuntu/GNOME) + icon
 .env                    # cấu hình máy (gitignore) — MACHINE_LABEL, *_DB_PATH…

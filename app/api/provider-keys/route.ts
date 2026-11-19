@@ -4,7 +4,7 @@ import { providerKeyStatus, saveProviderKey, type ProviderKeyName } from '@/lib/
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const NAMES: ProviderKeyName[] = ['ollama', 'charm', 'zcode', 'commandcode'];
+const NAMES: ProviderKeyName[] = ['ollama', 'zcode', 'commandcode'];
 
 /** Trạng thái key (không bao giờ trả giá trị key). */
 export function GET(): NextResponse {
