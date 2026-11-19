@@ -151,6 +151,17 @@ html:not(.dark) {
 }
 
 /* kính đục hơn cho bề mặt cần đọc nhiều (drawer, header) */
+.glass-flat {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+  border: 1px solid var(--glass-border-soft);
+  /* chỉ giữ viền sáng trên/dưới, bỏ đổ bóng đục bên ngoài */
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-highlight),
+    inset 0 -1px 0 0 var(--glass-highlight-soft);
+}
+
 .glass-strong {
   background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
