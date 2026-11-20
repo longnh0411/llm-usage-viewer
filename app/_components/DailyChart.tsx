@@ -14,7 +14,7 @@ import {
 import { BarChart3 } from 'lucide-react';
 import type { DailyRow } from '@/lib/types-daily';
 import { fmtInt, fmtTokens, fmtExact } from '@/lib/format';
-import { SkeletonBlock } from '@/app/components/SkeletonBlock';
+import { SkeletonBlock } from '@/app/_components/SkeletonBlock';
 
 export interface DailyTotals {
   fresh: number;
@@ -164,7 +164,7 @@ export function DailyChart({ source, win, nonce, onTotals }: Props) {
 
   return (
     <section
-      className="glass rounded-2xl p-5"
+      className="glass-strong glass-hover rounded-2xl p-5 shadow-2xl"
       data-purpose="token-daily-chart"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-obsidian-border/80">

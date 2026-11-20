@@ -39,7 +39,7 @@ export function SessionCard({
     <article
       onClick={onOpen}
       title="Mở chi tiết phiên (panel bên phải)"
-      className="glass glass-hover relative z-0 hover:z-40 rounded-2xl p-4 transition-all duration-200 cursor-pointer"
+      className="glass-strong glass-hover relative z-0 hover:z-40 rounded-2xl p-4 transition-all duration-200 cursor-pointer shadow-2xl"
     >
       <div className="space-y-3">
         <div className="flex min-w-0 items-center gap-2">

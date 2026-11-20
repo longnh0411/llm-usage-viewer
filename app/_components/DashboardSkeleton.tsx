@@ -1,6 +1,6 @@
 'use client';
 
-import { SkeletonBlock } from '@/app/components/SkeletonBlock';
+import { SkeletonBlock } from '@/app/_components/SkeletonBlock';
 
 /** Skeleton lúc app vừa mở (chưa có danh sách nguồn) — thay cho cảnh báo "không tìm thấy DB". */
 export function DashboardSkeleton() {

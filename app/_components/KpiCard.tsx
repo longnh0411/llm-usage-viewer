@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useCountUp } from '@/app/components/useCountUp';
+import { useCountUp } from '@/app/_components/useCountUp';
 import { fmtSplit } from '@/lib/format';
 
 const KPI_ACCENTS: Record<string, { line: string; chipBg: string; value: string }> = {
@@ -51,7 +51,7 @@ export function KpiCard({
   const shown = useCountUp(value);
   const parsed = ready ? fmtSplit(shown) : { num: '—', unit: '' };
   return (
-    <div className="glass glass-hover rounded-2xl p-4 relative overflow-hidden group transition-all">
+    <div className="glass-strong glass-hover rounded-2xl p-4 relative overflow-hidden group transition-all shadow-2xl">
       <div className={`absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r ${a.line}`} />
       <div className="flex items-center justify-between text-obsidian-muted mb-2">
         <span className="text-xs font-medium tracking-wide uppercase">{label}</span>

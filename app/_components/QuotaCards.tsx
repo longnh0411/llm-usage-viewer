@@ -180,7 +180,7 @@ function MeterLine({ row }: { row: MeterRow }) {
 function QuotaCard({ meter }: { meter: Meter }) {
   const avatarBg = meter.id === 'ollama' ? 'bg-obsidian-950' : 'bg-black';
   return (
-    <article className="glass-flat glass-hover rounded-2xl p-4">
+    <article className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
       <div className="flex items-center gap-3">
         <span className={`grid h-16 w-16 shrink-0 place-items-center rounded-full ${avatarBg} ring-1 ring-obsidian-border`}>
           {meter.logo}
@@ -189,7 +189,7 @@ function QuotaCard({ meter }: { meter: Meter }) {
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-sm font-semibold text-obsidian-text">{meter.name}</span>
             {meter.foot ? (
-              <span className="max-w-[96px] shrink-0 truncate font-mono text-[10px] text-obsidian-muted">{meter.foot}</span>
+              <span className="max-w-24 shrink-0 truncate font-mono text-[10px] text-obsidian-muted">{meter.foot}</span>
             ) : null}
           </div>
           <div className="mt-2 space-y-1.5">

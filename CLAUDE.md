@@ -27,3 +27,16 @@ the workspace root). From here, just read the KB files by path as above.
 
 If you changed code here, keep the KB current with `/kb-update`.
 <!-- KB-POINTER:END -->
+
+## Build & restart
+
+Khi người dùng nói **"build"** (hoặc "build lại"), luôn làm đúng 2 bước:
+
+1. `bun run build`
+2. `systemctl --user restart llm-usage-viewer.service`
+
+Sau đó kiểm tra service đang chạy: `systemctl --user is-active llm-usage-viewer.service`.
+Người dùng chỉ cần **F5** tại `http://127.0.0.1:3111` để xem kết quả.
+
+Không tự bật `bun run dev` hay server khác — service systemd (`start.sh` → `bun run start`, cổng 3111) là môi trường chạy chính.
+

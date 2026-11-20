@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
-import { ThemeToggle } from '@/app/components/ThemeToggle';
+import { ThemeToggle } from '@/app/_components/ThemeToggle';
 
 const sourceLogo = (kind: SourceInfoDto['kind']): string =>
   kind === 'claude' ? '/brands/claude.svg' : kind === 'opencode' ? '/brands/opencode.svg' : '/brands/zcode.png';

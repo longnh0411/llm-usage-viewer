@@ -10,16 +10,16 @@ import {
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
-import { DailyChart } from '@/app/components/DailyChart';
-import { DataSyncDialog } from '@/app/components/DataSyncDialog';
-import { SessionDrawer } from '@/app/components/SessionDrawer';
-import { QuotaCards } from '@/app/components/QuotaCards';
-import { ProviderKeys } from '@/app/components/ProviderKeys';
-import { DashboardSkeleton, SessionListSkeleton } from '@/app/components/DashboardSkeleton';
-import { DashboardHeader } from '@/app/components/DashboardHeader';
-import { KpiCard } from '@/app/components/KpiCard';
-import { SessionCard } from '@/app/components/SessionCard';
-import type { DailyTotals } from '@/app/components/DailyChart';
+import { DailyChart } from '@/app/_components/DailyChart';
+import { DataSyncDialog } from '@/app/_components/DataSyncDialog';
+import { SessionDrawer } from '@/app/_components/SessionDrawer';
+import { QuotaCards } from '@/app/_components/QuotaCards';
+import { ProviderKeys } from '@/app/_components/ProviderKeys';
+import { DashboardSkeleton, SessionListSkeleton } from '@/app/_components/DashboardSkeleton';
+import { DashboardHeader } from '@/app/_components/DashboardHeader';
+import { KpiCard } from '@/app/_components/KpiCard';
+import { SessionCard } from '@/app/_components/SessionCard';
+import type { DailyTotals } from '@/app/_components/DailyChart';
 import { fmtInt } from '@/lib/format';
 
 interface SourcesResp {
@@ -207,12 +207,20 @@ export default function DashboardPage() {
       <div className="w-full flex-1 min-h-0 overflow-y-auto xl:overflow-hidden flex flex-col gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6">
         <main className="flex-1 min-h-0 min-w-0">
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 xl:h-full">
-        <div className="min-w-0 space-y-6 xl:h-full xl:overflow-hidden rounded-xl bg-[#fafafa] dark:bg-obsidian-900 p-4">
+        <div className="flex min-w-0 flex-col gap-6 xl:h-full xl:overflow-y-auto">
         {/* ===================== HẠN MỨC PROVIDER ===================== */}
-        <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
+        <div className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
+          <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
+        </div>
 
-        {/* ===================== FILTER BAR ===================== */}
-        <div className="flex justify-end">
+        {/* ===================== THỐNG KÊ SỬ DỤNG ===================== */}
+        <div className="glass-strong glass-hover min-w-0 space-y-6 rounded-2xl p-4 shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-lg">📈</span>
+            <h2 className="text-base font-bold tracking-tight text-obsidian-text">Thống kê sử dụng</h2>
+          </div>
+          {/* ===================== FILTER BAR ===================== */}
           <div className="glass-thin flex items-center gap-1 overflow-x-auto rounded-full p-1">
             {WINDOWS.map((w) => (
               <button
@@ -297,17 +305,18 @@ export default function DashboardPage() {
           </>
         )}
         </div>
+        </div>
 
-        <aside className="min-w-0 xl:h-full xl:overflow-y-auto rounded-xl bg-[#fafafa] dark:bg-obsidian-900 p-4">
+        <aside className="glass-strong glass-hover flex min-w-0 flex-col xl:h-full xl:overflow-hidden rounded-2xl p-4 shadow-2xl">
         {sources.length > 0 ? (
           <>
             {/* ===================== SESSIONS ===================== */}
-            <section className="space-y-4">
-              <div className="flex flex-col justify-between gap-4">
+            <section className="flex flex-col gap-4 xl:h-full xl:min-h-0">
+              <div className="flex shrink-0 flex-col justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">📁</span>
                   <h2 className="text-base font-bold text-obsidian-text tracking-tight">
-                    Danh sách session làm việc gần đây
+                    Phiên làm việc gần đây
                   </h2>
                 </div>
                 <div className="flex flex-col items-stretch gap-3">
@@ -327,7 +336,7 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                 {loading && sessions.length === 0 ? (
                   <SessionListSkeleton />
                 ) : null}
@@ -351,7 +360,7 @@ export default function DashboardPage() {
               </div>
 
               {pageCount > 1 ? (
-                <div className="flex flex-col items-center justify-between gap-4 pt-3 text-xs text-obsidian-muted font-mono">
+                <div className="flex shrink-0 flex-col items-center justify-between gap-4 pt-3 text-xs text-obsidian-muted font-mono">
                   <div className="text-center">
                     Hiển thị {(page - 1) * PAGE_SIZE + 1} -{' '}
                     {Math.min(page * PAGE_SIZE, sessions.length)} của {fmtInt(sessions.length)} phiên

@@ -1,0 +1,9 @@
+{
+    "files.exclude": {
+        "**/dist"                     : true,
+        "**/node_modules"             : true,
+        "**/.next"                    : true,
+        "**/.githooks"                : true,
+        "**/.playwright-mcp"            : true,
+    }
+}
