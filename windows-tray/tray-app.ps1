@@ -14,6 +14,7 @@ $RepoDir         = Split-Path -Parent $Here
 $Port            = 3111
 $Url             = "http://127.0.0.1:$Port"
 $LogFile         = Join-Path $Here 'server.log'
+$ErrorLogFile    = Join-Path $Here 'server.err.log'
 $AutoOpenOnStart = $false   # $true neu muon tu mo browser ngay khi may khoi dong
 
 # Chi cho phep 1 instance tray
@@ -30,15 +31,42 @@ function Test-Port {
     } catch { return $false }
 }
 
+# Trai co the chay tu truoc khi Bun duoc cai -> PATH cu no khong co "bun".
+# Do lai cac vi tri cai dat pho bien truoc khi fail.
+function Resolve-Bun {
+    $cmd = Get-Command bun -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $candidates = @(
+        "$env:USERPROFILE\.bun\bin\bun.exe",
+        "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Oven-sh.Bun_Microsoft.Winget.Source_8wekyb3d8bbwe\bun-windows-x64\bun.exe",
+        "$env:LOCALAPPDATA\Programs\bun\bun.exe",
+        "$env:ProgramFiles\bun\bun.exe"
+    )
+    foreach ($c in $candidates) {
+        if (Test-Path $c) { return $c }
+    }
+    # fallback: quet trong thu muc WinGet Packages
+    $found = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter 'bun.exe' -Recurse -ErrorAction SilentlyContinue |
+             Select-Object -First 1
+    if ($found) { return $found.FullName }
+    return $null
+}
+
 function Start-Server {
     if (Test-Port $Port) { return $true }   # server da chay tu truoc
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName         = 'cmd.exe'
-    $psi.Arguments        = "/c bun --bun next start -H 127.0.0.1 -p $Port > `"$LogFile`" 2>&1"
-    $psi.WorkingDirectory = $RepoDir
-    $psi.UseShellExecute  = $false
-    $psi.CreateNoWindow   = $true
-    $global:ServerProc    = [System.Diagnostics.Process]::Start($psi)
+    $bun = Resolve-Bun
+    if (-not $bun) {
+        Add-Content $LogFile "Khong tim thay bun. Cai Bun 1.4+ roi thu lai.`r`n"
+        return $false
+    }
+    # Chay bun truc tiep (khong qua cmd.exe): cmd.exe khong co console se treo
+    # khi Start duoi ProcessStartInfo. Redirect bang Start-Process de ghi log.
+    $global:ServerProc = Start-Process -FilePath $bun `
+        -ArgumentList '--bun','next','start','-H','127.0.0.1','-p',$Port `
+        -WorkingDirectory $RepoDir `
+        -RedirectStandardOutput $LogFile `
+        -RedirectStandardError $ErrorLogFile `
+        -WindowStyle Hidden -PassThru
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Seconds 1
         if (Test-Port $Port) { return $true }

@@ -8,5 +8,6 @@ out/
 next-env.d.ts
 data/
 windows-tray/server.log
+windows-tray/server.err.log
 gui-test-screenshots/
 .playwright-mcp/
