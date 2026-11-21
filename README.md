@@ -99,6 +99,36 @@ Picker "Nguồn" có thêm **OpenCode (SQLite)** nếu máy có `~/.local/share/
 - DB ở chỗ khác: đặt `OPENCODE_DB_PATH` trong `.env`.
 - Hạn mức free (`/api/opencode-quota`) là **ước tính**: OpenCode không trả quota free qua API key (IP-bucketed + secret `ZEN_LIMITS`), nên panel đếm message assistant model free trong DB theo ngày UTC. Đổi cap bằng `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200).
 
+## Router / proxy LLM
+
+App đồng thời là **router LLM** — mọi CLI của bạn có thể trỏ `base_url` vào đây.
+
+| Endpoint | Format client | Provider |
+|---|---|---|
+| `POST /api/v1/chat/completions` | OpenAI Chat Completions | ollama, glm |
+| `POST /api/v1/messages` | Anthropic Messages | ollama, glm |
+
+Model string dạng `<provider>/<model>` — ví dụ `glm/glm-5.3-flash`, `ollama/glm-5.3-flash:cloud`.
+
+```bash
+curl http://127.0.0.1:3111/api/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"glm/glm-5.3-flash","messages":[{"role":"user","content":"Say OK"}]}'
+```
+
+- **GLM** có 2 endpoint ở Z.ai: client gọi `/v1/messages` → dùng endpoint anthropic (không dịch format, giữ nguyên `thinking` + `text` blocks); client gọi `/v1/chat/completions` → dùng endpoint openai.
+- **Ollama** dùng endpoint native `/api/chat` (NDJSON), engine tự dịch sang OpenAI/Anthropic.
+- Engine là open-sse của 9Router đã rút gọn: 2 provider, 6 translator, `DefaultExecutor`. Không port combo/rotation/RTK/MITM/thống kê 9Router.
+- **Credential**: Ollama lấy key trong app (popup *🔑 Cấu hình API key* → `data/provider-keys.json`). GLM ưu tiên key nhập tay, không có thì fallback đọc connection `glm` từ DB 9Router (`%APPDATA%/9router/db/data.sqlite`) — token đã đăng nhập ở 9Router dùng được ngay.
+- `/api/v1/*` **không** cần cookie dashboard (CLI gọi bằng key riêng). Mọi route khác của app cần đăng nhập.
+
+### Đăng nhập
+
+App yêu cầu đăng nhập (port từ 9Router): JWT cookie HS256 24h + bcrypt, mật khẩu mặc định `123456`, khóa dần sau 5 lần sai (30s → 2m → 10m → 30m).
+
+- Đặt mật khẩu riêng: `bun -e "const b=require('bcryptjs');..."` ghi hash vào `data/auth.json`.
+- `JWT_SECRET` env để đặt secret cố định; không có thì tự sinh file `data/jwt-secret`.
+
 ## PWA
 
 - `app/manifest.ts` — manifest Next native (`/manifest.webmanifest`): cài home screen kiểu standalone, theme `#18181b`, icon maskable.
@@ -113,12 +143,24 @@ app/                    # Next.js App Router (page + api routes)
                       # dashboard = card view, subagent inline trong card cha
   components/           # DailyChart, QuotaCards (4 card hạn mức trong content), SessionDrawer, LiveTokens, SessionContext
                       # DashboardHeader, KpiCard, SessionCard — các khối UI tách từ app/page.tsx
+  api/v1/               # router proxy: chat/completions (openai) + messages (anthropic)
+  api/auth/             # login / logout / status
+  login/                # form đăng nhập
 lib/
   db.ts                 # đường dẫn + openReadonly
   sources.ts            # registry nguồn (live + claude jsonl + opencode sqlite), cache connection
   claude.ts, opencode.ts # adapter ép dữ liệu ngoài về schema ZCode
   queries.ts            # SQL gộp: sessions / turns / tools phân bổ / agents / parts
   types.ts, format.ts
+  router/               # engine router/proxy port từ 9Router (rút gọn)
+    chat.ts             # pipeline: detect format -> dịch -> gọi upstream -> stream/JSON
+    model-catalog.ts    # danh mục model (model string dạng provider/model)
+    glm-credential.ts   # token GLM: key trong app, fallback DB 9Router
+    providers/          # registry (ollama + glm) + schema
+    translator/         # 6 translator: openai<->claude, openai<->ollama
+    executors/          # DefaultExecutor (generic OpenAI-compatible)
+    auth/               # JWT cookie + bcrypt + limiter
+proxy.ts                # Next 16 "proxy" (thay middleware): chặn dashboard, mở /api/v1/*
 windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
 start.sh                # chạy trực tiếp bằng Bun (systemd/desktop icon dùng)
 scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)

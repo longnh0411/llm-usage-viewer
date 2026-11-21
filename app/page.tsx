@@ -17,6 +17,7 @@ import { QuotaCards } from '@/app/_components/QuotaCards';
 import { ProviderKeys } from '@/app/_components/ProviderKeys';
 import { DashboardSkeleton, SessionListSkeleton } from '@/app/_components/DashboardSkeleton';
 import { DashboardHeader } from '@/app/_components/DashboardHeader';
+import { RouterPanel } from '@/app/_components/RouterPanel';
 import { KpiCard } from '@/app/_components/KpiCard';
 import { SessionCard } from '@/app/_components/SessionCard';
 import type { DailyTotals } from '@/app/_components/DailyChart';
@@ -212,6 +213,9 @@ export default function DashboardPage() {
         <div className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
           <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
         </div>
+
+        {/* ===================== ROUTER LLM ===================== */}
+        <RouterPanel />
 
         {/* ===================== THỐNG KÊ SỬ DỤNG ===================== */}
         <div className="glass-strong glass-hover min-w-0 space-y-6 rounded-2xl p-4 shadow-2xl">
