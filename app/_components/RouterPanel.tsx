@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, LogOut, Route } from 'lucide-react';
 import { listRouterModels } from '@/lib/router/model-catalog';
+import { ComboManager } from '@/app/_components/ComboManager';
 
 interface ModelDto {
   provider: string;
@@ -100,6 +101,8 @@ export function RouterPanel() {
             ))}
           </div>
         </div>
+
+        <ComboManager modelIds={models.map((m) => m.id)} />
       </div>
     </section>
   );

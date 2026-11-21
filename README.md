@@ -118,9 +118,31 @@ curl http://127.0.0.1:3111/api/v1/chat/completions \
 
 - **GLM** có 2 endpoint ở Z.ai: client gọi `/v1/messages` → dùng endpoint anthropic (không dịch format, giữ nguyên `thinking` + `text` blocks); client gọi `/v1/chat/completions` → dùng endpoint openai.
 - **Ollama** dùng endpoint native `/api/chat` (NDJSON), engine tự dịch sang OpenAI/Anthropic.
-- Engine là open-sse của 9Router đã rút gọn: 2 provider, 6 translator, `DefaultExecutor`. Không port combo/rotation/RTK/MITM/thống kê 9Router.
+- Engine là open-sse của 9Router đã rút gọn: 2 provider, 6 translator, `DefaultExecutor`. Không port RTK/MITM/thống kê 9Router.
 - **Credential**: Ollama lấy key trong app (popup *🔑 Cấu hình API key* → `data/provider-keys.json`). GLM ưu tiên key nhập tay, không có thì fallback đọc connection `glm` từ DB 9Router (`%APPDATA%/9router/db/data.sqlite`) — token đã đăng nhập ở 9Router dùng được ngay.
 - `/api/v1/*` **không** cần cookie dashboard (CLI gọi bằng key riêng). Mọi route khác của app cần đăng nhập.
+
+### Combo (fallback)
+
+Combo là nhóm model: client gọi bằng **tên combo** thay vì `provider/model`. Router thử lần lượt từng model — model trước lỗi (429 / 401 / 404 / timeout / 5xx) thì chuyển sang model sau. Hết danh sách thì trả 503 kèm message của lỗi cuối.
+
+```bash
+# tạo combo "rẻ" — thử ollama trước, hết hạn mức thì chuyển sang GLM
+curl -X POST http://127.0.0.1:3111/api/combos \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"re","models":["ollama/glm-5.3-flash:cloud","glm/glm-5.3-flash"]}'
+
+# dùng combo
+curl http://127.0.0.1:3111/api/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"re","messages":[{"role":"user","content":"Say OK"}]}'
+```
+
+- Tên combo chỉ gồm chữ/số/`-`/`_`/`.` (không có dấu `/` — để không lẫn với `provider/model`).
+- Lưu trong SQLite riêng `data/router.sqlite` (bảng `combos`).
+- API: `GET /api/combos`, `POST /api/combos`, `PATCH /api/combos/:id`, `DELETE /api/combos/:id`.
+- Quản lý trong panel **Router LLM** của dashboard (mục *Combo*).
+- Quy tắc quyết định fallback lấy nguyên từ 9Router (`open-sse/services/accountFallback.js`).
 
 ### Đăng nhập
 
@@ -144,6 +166,7 @@ app/                    # Next.js App Router (page + api routes)
   components/           # DailyChart, QuotaCards (4 card hạn mức trong content), SessionDrawer, LiveTokens, SessionContext
                       # DashboardHeader, KpiCard, SessionCard — các khối UI tách từ app/page.tsx
   api/v1/               # router proxy: chat/completions (openai) + messages (anthropic)
+  api/combos/           # CRUD combo (fallback)
   api/auth/             # login / logout / status
   login/                # form đăng nhập
 lib/
@@ -154,6 +177,8 @@ lib/
   types.ts, format.ts
   router/               # engine router/proxy port từ 9Router (rút gọn)
     chat.ts             # pipeline: detect format -> dịch -> gọi upstream -> stream/JSON
+    combo.ts            # chiến lược fallback (thử model sau khi model trước lỗi)
+    combos-db.ts        # lưu combo trong data/router.sqlite
     model-catalog.ts    # danh mục model (model string dạng provider/model)
     glm-credential.ts   # token GLM: key trong app, fallback DB 9Router
     providers/          # registry (ollama + glm) + schema

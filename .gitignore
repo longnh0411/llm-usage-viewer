@@ -7,6 +7,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 windows-tray/server.log
 windows-tray/server.err.log
 gui-test-screenshots/

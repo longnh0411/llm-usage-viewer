@@ -26,6 +26,7 @@ import {
 import { resolveModel, glmEndpointFor, type RouterProviderId } from './model-catalog';
 import { getProviderKey } from '../provider-keys';
 import { getGlmToken } from './glm-credential';
+import { resolveComboModels, runComboFallback } from './combo';
 
 export type SourceFormat = 'openai' | 'claude';
 
@@ -245,6 +246,25 @@ export async function handleRouterChat(
     return Response.json({ error: { message: 'Thiếu trường "model"' } }, { status: 400 });
   }
 
+  // Model có thể là tên combo → thử lần lượt từng model trong combo.
+  const comboModels = resolveComboModels(model);
+  if (comboModels) {
+    return runComboFallback(comboModels, (comboModel) =>
+      callSingleModel(body, comboModel, sourceFormat),
+    );
+  }
+
+  return callSingleModel(body, model, sourceFormat);
+}
+
+/**
+ * Gửi request tới 1 model cụ thể và trả về response đã dịch sang format client.
+ */
+async function callSingleModel(
+  body: Record<string, unknown>,
+  model: string,
+  sourceFormat: SourceFormat,
+): Promise<Response> {
   const target = buildUpstreamTarget(sourceFormat, model, { apiKey: '', connectionName: '' });
   const credentials = providerCredential(target.provider);
   if (!credentials) {
@@ -256,8 +276,7 @@ export async function handleRouterChat(
 
   const realTarget = buildUpstreamTarget(sourceFormat, model, credentials);
 
-  const clientWantsStream = body.stream === true;
-  const stream = clientWantsStream;
+  const stream = body.stream === true;
 
   let translated: Record<string, unknown>;
   try {
