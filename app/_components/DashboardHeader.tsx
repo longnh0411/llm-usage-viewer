@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
 import { ThemeToggle } from '@/app/_components/ThemeToggle';
+import { QuotaStrip } from '@/app/_components/QuotaStrip';
 
 const sourceLogo = (kind: SourceInfoDto['kind']): string =>
   kind === 'claude' ? '/brands/claude.svg' : kind === 'opencode' ? '/brands/opencode.svg' : '/brands/zcode.png';
@@ -90,6 +91,8 @@ export function DashboardHeader({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <QuotaStrip />
+
             <div className="glass-thin flex items-center gap-2 px-2.5 py-1.5 rounded-full text-xs text-obsidian-muted">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />

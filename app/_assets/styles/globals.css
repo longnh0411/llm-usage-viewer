@@ -112,6 +112,12 @@ html:not(.dark) {
   color: #fff;
 }
 
+/* Logo svg đen (ollama.svg) cần đảo màu để thấy trên nền tối.
+   Dùng cho header/popup; card lớn dùng nền trắng nên giữ nguyên. */
+@utility invert {
+  filter: invert(1);
+}
+
 /* scrollbar mảnh — màu theo theme */
 ::-webkit-scrollbar {
   width: 6px;
