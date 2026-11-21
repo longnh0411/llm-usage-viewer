@@ -210,12 +210,11 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 xl:h-full">
         <div className="flex min-w-0 flex-col gap-6 xl:h-full xl:overflow-y-auto">
         {/* ===================== HẠN MỨC PROVIDER ===================== */}
-        <div className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
+        {/* Tạm ẩn — hạn mức đã lên thanh menu (QuotaStrip trong DashboardHeader).
+            Bỏ class "hidden" để hiện lại khối card đầy đủ. */}
+        <div className="glass-strong glass-hover hidden rounded-2xl p-4 shadow-2xl">
           <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
         </div>
-
-        {/* ===================== ROUTER LLM ===================== */}
-        <RouterPanel />
 
         {/* ===================== THỐNG KÊ SỬ DỤNG ===================== */}
         <div className="glass-strong glass-hover min-w-0 space-y-6 rounded-2xl p-4 shadow-2xl">
@@ -309,6 +308,9 @@ export default function DashboardPage() {
           </>
         )}
         </div>
+
+        {/* ===================== ROUTER LLM ===================== */}
+        <RouterPanel />
         </div>
 
         <aside className="glass-strong glass-hover flex min-w-0 flex-col xl:h-full xl:overflow-hidden rounded-2xl p-4 shadow-2xl">
