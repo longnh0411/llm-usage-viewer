@@ -26,8 +26,10 @@ export interface Meter {
   id: string;
   name: string;
   logo: ReactNode;
-  /** logo ở kích thước nhỏ (16px) — dùng cho pill trên header. */
+  /** logo ở kích thước nhỏ (16px) — dùng cho pill nhỏ. */
   smallLogo: ReactNode;
+  /** logo ở kích thước vừa (24px) — dùng cho pill trên header. */
+  mediumLogo: ReactNode;
   rows: MeterRow[];
   foot?: string;
 }
@@ -102,6 +104,7 @@ export function ollamaMeter(d: OllamaQuotaSnapshot | null): Meter {
     name: 'Ollama',
     logo: ollamaLogo(),
     smallLogo: ollamaLogo('h-4 w-4', true),
+    mediumLogo: ollamaLogo('h-6 w-6', true),
     rows,
     foot,
   };
@@ -134,6 +137,7 @@ export function commandCodeMeter(d: CommandCodeQuotaSnapshot | null): Meter {
     name: 'Command Code',
     logo: imgLogo('/brands/commandcode.png'),
     smallLogo: imgLogo('/brands/commandcode.png', 'h-4 w-4'),
+    mediumLogo: imgLogo('/brands/commandcode.png', 'h-6 w-6'),
     rows,
     foot,
   };
@@ -170,6 +174,7 @@ export function zcodeMeter(d: ZcodeQuotaSnapshot | null): Meter {
     name: 'ZCode',
     logo: imgLogo('/brands/zcode.png'),
     smallLogo: imgLogo('/brands/zcode.png', 'h-4 w-4'),
+    mediumLogo: imgLogo('/brands/zcode.png', 'h-6 w-6'),
     rows,
     foot,
   };
@@ -192,6 +197,7 @@ export function opencodeMeter(d: OpencodeFreeQuotaSnapshot | null): Meter {
     name: 'OpenCode',
     logo: imgLogo('/brands/opencode.svg'),
     smallLogo: imgLogo('/brands/opencode.svg', 'h-4 w-4'),
+    mediumLogo: imgLogo('/brands/opencode.svg', 'h-6 w-6'),
     rows: [{ label: 'Ngày', pct: peak }],
     foot,
   };

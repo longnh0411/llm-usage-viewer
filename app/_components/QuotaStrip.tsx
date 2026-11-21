@@ -27,27 +27,27 @@ export function QuotaStrip() {
         onClick={() => setOpen((v) => !v)}
         title="Hạn mức provider"
         aria-label="Hạn mức provider"
-        className="glass-thin flex cursor-pointer items-center gap-2 rounded-full px-2.5 py-1.5 transition-colors hover:bg-white/10"
+        className="glass-thin flex cursor-pointer items-center gap-3 rounded-full px-3.5 py-2 transition-colors hover:bg-white/10"
       >
-        <Gauge className="h-3.5 w-3.5 shrink-0 text-obsidian-muted" />
-        <span className="hidden items-center gap-2.5 sm:flex">
+        <Gauge className="h-4 w-4 shrink-0 text-obsidian-muted" />
+        <span className="hidden items-center gap-4 sm:flex">
           {meters.map((m) => {
             const pct = clamp(m.rows.reduce((max, r) => Math.max(max, r.pct), 0));
             return (
-              <span key={m.id} className="flex items-center gap-1.5" title={`${m.name} — ${pctLabel(pct)}`}>
-                <span className="h-4 w-4 shrink-0 overflow-hidden rounded-full">{m.smallLogo}</span>
-                <span className="h-1 w-8 overflow-hidden rounded-full bg-obsidian-800">
+              <span key={m.id} className="flex items-center gap-2" title={`${m.name} — ${pctLabel(pct)}`}>
+                <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full">{m.mediumLogo}</span>
+                <span className="h-1.5 w-12 overflow-hidden rounded-full bg-obsidian-800">
                   <span
                     className="block h-full rounded-full transition-[width] duration-500"
                     style={{ width: `${pct}%`, backgroundColor: barColor(pct) }}
                   />
                 </span>
-                <span className="font-mono text-[10px] font-semibold text-obsidian-text">{pctLabel(pct)}</span>
+                <span className="w-11 text-right font-mono text-xs font-semibold text-obsidian-text">{pctLabel(pct)}</span>
               </span>
             );
           })}
         </span>
-        <span className="font-mono text-[10px] text-obsidian-muted sm:hidden">Hạn mức</span>
+        <span className="font-mono text-xs text-obsidian-muted sm:hidden">Hạn mức</span>
       </button>
 
       {open ? (

@@ -39,7 +39,9 @@ export function DashboardHeader({
   return (
     <header className="shrink-0 z-40 px-4 pt-4 lg:px-8">
       <div className="w-full glass-strong rounded-full px-4 py-2.5 shadow-2xl lg:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* grid 3 cột: trái = nguồn dữ liệu, giữa = hạn mức, phải = hành động.
+            Quota nằm chính giữa header (justify-center cột giữa). */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           <div className="flex shrink-0 items-center gap-3.5">
             <div className="h-10 w-10 flex items-center justify-center shrink-0">
               {selected ? (
@@ -90,10 +92,12 @@ export function DashboardHeader({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 justify-center">
             <QuotaStrip />
+          </div>
 
-            <div className="glass-thin flex items-center gap-2 px-2.5 py-1.5 rounded-full text-xs text-obsidian-muted">
+          <div className="flex shrink-0 flex-nowrap items-center justify-end gap-2.5 sm:gap-3">
+            <div className="glass-thin flex shrink-0 items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-full text-xs text-obsidian-muted">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -104,14 +108,14 @@ export function DashboardHeader({
             <button
               onClick={onRefresh}
               title="Làm mới dữ liệu"
-              className=" cursor-pointer glass-thin rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
+              className=" cursor-pointer glass-thin shrink-0 rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
 
             <button
               onClick={onExportJson}
-              className=" cursor-pointer glass-thin inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
+              className=" cursor-pointer glass-thin inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-obsidian-muted" />
               <span>Xuất JSON</span>
@@ -120,7 +124,7 @@ export function DashboardHeader({
             <button
               onClick={onOpenSync}
               title="Đồng bộ data ZCode qua GitHub Release"
-              className="glass-thin inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text transition-colors"
+              className="glass-thin inline-flex cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text transition-colors"
             >
               <DatabaseZap className="w-3.5 h-3.5 text-accent-violetbright" />
               <span>Đồng bộ</span>
