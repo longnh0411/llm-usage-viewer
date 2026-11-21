@@ -245,10 +245,17 @@ function dateKey(ts: number | null, tz: string): string | null {
   return fmt.format(new Date(ts));
 }
 
+const hourKeyFmt = new Map<string, Intl.DateTimeFormat>();
+
 function hourKey(ts: number, tz: string): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false })
-    .format(new Date(ts))
-    .padStart(2, '0');
+  // Cache formatter theo tz — tạo Intl.DateTimeFormat mới cho mỗi dòng là
+  // phần tốn nhất của chế độ 'hour' (vài nghìn dòng → vài chục ms).
+  let fmt = hourKeyFmt.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false });
+    hourKeyFmt.set(tz, fmt);
+  }
+  return fmt.format(new Date(ts)).padStart(2, '0');
 }
 
 function isoOf(d: Date, tz: string): string {

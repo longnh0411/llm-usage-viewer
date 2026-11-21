@@ -83,10 +83,13 @@ Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứn
 
 Picker "Nguồn" có thêm **🧞 Claude Code (jsonl)** nếu máy có `~/.claude/projects` — đọc trực tiếp transcript JSONL:
 
-- **Ép về schema ZCode trong bộ nhớ** (`session`/`model_usage`/`tool_usage`) → toàn bộ SQL/UI/chi tiết phiên chạy lại không đổi.
+- **Ép về schema ZCode** (`session`/`model_usage`/`tool_usage`) → toàn bộ SQL/UI/chi tiết phiên chạy lại không đổi.
+- **Cache bền vững** trong `data/claude-cache.sqlite`. Transcript là append-only → mỗi lần chỉ đọc **phần byte mới**; trạng thái parse (`read_pos`, `carry`) lưu trong bảng `parsed_file` → restart server không phải đọc lại toàn bộ transcript.
+  - Bảng phụ `file_msg`/`file_tool` giữ message theo từng file (kèm cờ `synced`); bảng chính `model_usage`/`tool_usage` dựng lại từ file **mới nhất** của mỗi session.
+  - Message mới chép sang bảng chính bằng `synced = 0 → 1` → O(1), không quét lại toàn bảng.
 - **Dedupe bắt buộc**: cùng một message assistant được ghi nhiều dòng (streaming) → chỉ lấy bản **cuối** theo `message.id`; session id trùng ở 2 project folder → giữ file **mtime mới nhất**.
 - **Chuẩn hoá ngữ nghĩa token**: Claude `input_tokens` = chỉ token MỚI (cache_read/cache_creation riêng) — khác ZCode (input là tổng) → adapter cộng lại để công thức "fresh = input − cache đọc" giữ nguyên. Đã đối chiếu tuyệt đối với phép sum độc lập (9.823 messages).
-- Cache theo fingerprint (mtime+size mọi file) — khi có phiên claude mới ghi, lần gọi API sau tự rebuild (~1-5s cho ~114MB).
+- **Stale-while-revalidate**: file vừa đổi → trả dữ liệu cũ ngay (vài chục ms), sync ở tick sau; nhiều route gọi cùng lúc chỉ hẹn **một** lần sync.
 
 ## Nguồn OpenCode
 

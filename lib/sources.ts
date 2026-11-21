@@ -45,11 +45,11 @@ export function findSource(id: string): SourceInfo | undefined {
 export function openSource(id: string): Database {
   // Claude: mở QUA openClaudeDb() mỗi lần — nó tự cache theo fingerprint jsonl,
   // đặt trước check connections để session mới (jsonl đổi) được rebuild.
+  // Cache bền vững (data/claude-cache.sqlite) → cùng 1 connection cho mọi lần
+  // gọi, KHÔNG đóng (đóng sẽ hỏng cache bền vững).
   if (id === CLAUDE_SOURCE_ID) {
     if (!claudeSourceInfo()) throw new Error('Máy này không có lịch sử Claude Code (~/.claude/projects)');
-    const prev = connections.get(id);
     const db = openClaudeDb();
-    if (prev && prev !== db) prev.close();
     connections.set(id, db);
     return db;
   }
