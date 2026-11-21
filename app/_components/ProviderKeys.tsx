@@ -9,7 +9,7 @@ interface KeyStatus {
 }
 
 const PROVIDERS: {
-  id: 'ollama' | 'zcode' | 'commandcode';
+  id: 'ollama' | 'zcode' | 'commandcode' | 'glm';
   name: string;
   hint: string;
   link: string;
@@ -25,6 +25,14 @@ const PROVIDERS: {
     linkText: 'ollama.com/settings/keys',
     logo: '/brands/ollama.svg',
     logoClass: 'invert',
+  },
+  {
+    id: 'glm',
+    name: 'GLM (Z.ai)',
+    hint: 'API key coding plan — dùng cho router /v1',
+    link: 'https://open.bigmodel.cn/usercenter/apikeys',
+    linkText: 'open.bigmodel.cn/usercenter/apikeys',
+    logo: '/brands/zcode.png',
   },
   {
     id: 'zcode',

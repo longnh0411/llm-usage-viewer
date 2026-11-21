@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type ProviderKeyName = 'ollama' | 'zcode' | 'commandcode';
+export type ProviderKeyName = 'ollama' | 'zcode' | 'commandcode' | 'glm';
 
 /** Key lưu trong file (data/ đã gitignore) — nguồn DUY NHẤT, không đọc từ .env. */
 const KEYS_FILE = path.join(process.cwd(), 'data', 'provider-keys.json');
+
+/** Danh sách provider có key trong app. */
+const KEY_NAMES: ProviderKeyName[] = ['ollama', 'zcode', 'commandcode', 'glm'];
 
 /** Đọc file, chấp nhận cả 2 cách đặt tên: provider id ('ollama') hoặc tên env ('OLLAMA_API_KEY'). */
 function readAll(): Partial<Record<ProviderKeyName, string>> {
@@ -12,7 +15,7 @@ function readAll(): Partial<Record<ProviderKeyName, string>> {
     const raw = JSON.parse(fs.readFileSync(KEYS_FILE, 'utf8')) as Record<string, string>;
     if (!raw || typeof raw !== 'object') return {};
     const out: Partial<Record<ProviderKeyName, string>> = {};
-    for (const name of ['ollama', 'zcode', 'commandcode'] as ProviderKeyName[]) {
+    for (const name of KEY_NAMES) {
       const v = raw[name] ?? raw[name.toUpperCase() + '_API_KEY'];
       if (typeof v === 'string' && v.trim()) out[name] = v.trim();
     }
