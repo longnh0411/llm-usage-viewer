@@ -210,8 +210,6 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 xl:h-full">
         <div className="flex min-w-0 flex-col gap-6 xl:h-full xl:overflow-y-auto">
         {/* ===================== HẠN MỨC PROVIDER ===================== */}
-        {/* Tạm ẩn — hạn mức đã lên thanh menu (QuotaStrip trong DashboardHeader).
-            Bỏ class "hidden" để hiện lại khối card đầy đủ. */}
         <div className="glass-strong glass-hover hidden rounded-2xl p-4 shadow-2xl">
           <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
         </div>

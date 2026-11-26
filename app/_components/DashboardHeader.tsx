@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
 import { ThemeToggle } from '@/app/_components/ThemeToggle';
-import { QuotaStrip } from '@/app/_components/QuotaStrip';
 
 const sourceLogo = (kind: SourceInfoDto['kind']): string =>
   kind === 'claude' ? '/brands/claude.svg' : kind === 'opencode' ? '/brands/opencode.svg' : '/brands/zcode.png';
@@ -39,9 +38,7 @@ export function DashboardHeader({
   return (
     <header className="shrink-0 z-40 px-4 pt-4 lg:px-8">
       <div className="w-full glass-strong rounded-full px-4 py-2.5 shadow-2xl lg:px-6">
-        {/* grid 3 cột: trái = nguồn dữ liệu, giữa = hạn mức, phải = hành động.
-            Quota nằm chính giữa header (justify-center cột giữa). */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex shrink-0 items-center gap-3.5">
             <div className="h-10 w-10 flex items-center justify-center shrink-0">
               {selected ? (
@@ -90,10 +87,6 @@ export function DashboardHeader({
                 </>
               ) : null}
             </div>
-          </div>
-
-          <div className="flex min-w-0 justify-center">
-            <QuotaStrip />
           </div>
 
           <div className="flex shrink-0 flex-nowrap items-center justify-end gap-2.5 sm:gap-3">
