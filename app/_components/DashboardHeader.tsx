@@ -5,7 +5,6 @@ import {
   Check,
   ChevronDown,
   Cpu,
-  Download,
   RefreshCw,
 } from 'lucide-react';
 import type { SourceInfoDto } from '@/lib/types';
@@ -20,14 +19,12 @@ export function DashboardHeader({
   sourcesLoading,
   onSelectSource,
   onRefresh,
-  onExportJson,
 }: {
   sources: SourceInfoDto[];
   source: string;
   sourcesLoading: boolean;
   onSelectSource: (id: string) => void;
   onRefresh: () => void;
-  onExportJson: () => void;
 }) {
   const [providerOpen, setProviderOpen] = useState(false);
   const selected = sources.find((s) => s.id === source);
@@ -101,14 +98,6 @@ export function DashboardHeader({
               className=" cursor-pointer glass-thin shrink-0 rounded-full p-2 hover:bg-white/10 text-obsidian-muted hover:text-obsidian-text transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={onExportJson}
-              className=" cursor-pointer glass-thin inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text hover:text-obsidian-text transition-colors"
-            >
-              <Download className="w-3.5 h-3.5 text-obsidian-muted" />
-              <span>Xuất JSON</span>
             </button>
 
             <ThemeToggle />

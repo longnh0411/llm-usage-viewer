@@ -145,22 +145,6 @@ export default function DashboardPage() {
 
   const refresh = () => setNonce((n) => n + 1);
 
-  /* xuất JSON timeline của cửa sổ hiện tại */
-  const exportJson = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/daily?source=${encodeURIComponent(source)}&window=${win}`);
-      const data = await res.json();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `llm-usage-viewer-${win}-${new Date().toISOString().slice(0, 10).split('-').reverse().join('-')}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch {
-      /* bỏ qua lỗi tải */
-    }
-  }, [source, win]);
-
   const toggleChildren = (id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -196,7 +180,6 @@ export default function DashboardPage() {
         sourcesLoading={sourcesLoading}
         onSelectSource={selectSource}
         onRefresh={refresh}
-        onExportJson={exportJson}
       />
 
       <ProviderKeys open={keysOpen} onClose={() => setKeysOpen(false)} />
