@@ -5,7 +5,6 @@ import {
   Check,
   ChevronDown,
   Cpu,
-  DatabaseZap,
   Download,
   RefreshCw,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ export function DashboardHeader({
   onSelectSource,
   onRefresh,
   onExportJson,
-  onOpenSync,
 }: {
   sources: SourceInfoDto[];
   source: string;
@@ -30,7 +28,6 @@ export function DashboardHeader({
   onSelectSource: (id: string) => void;
   onRefresh: () => void;
   onExportJson: () => void;
-  onOpenSync: () => void;
 }) {
   const [providerOpen, setProviderOpen] = useState(false);
   const selected = sources.find((s) => s.id === source);
@@ -112,15 +109,6 @@ export function DashboardHeader({
             >
               <Download className="w-3.5 h-3.5 text-obsidian-muted" />
               <span>Xuất JSON</span>
-            </button>
-
-            <button
-              onClick={onOpenSync}
-              title="Đồng bộ data ZCode qua GitHub Release"
-              className="glass-thin inline-flex cursor-pointer shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full hover:bg-white/10 text-xs text-obsidian-text transition-colors"
-            >
-              <DatabaseZap className="w-3.5 h-3.5 text-accent-violetbright" />
-              <span>Đồng bộ</span>
             </button>
 
             <ThemeToggle />

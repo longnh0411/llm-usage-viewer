@@ -51,12 +51,6 @@ export const fmtRelative = (ts: number | null | undefined): string => {
   return fmtDateTime(ts);
 };
 
-export const fmtSourceBytes = (n: number): string => {
-  if (n >= 1_048_576) return (n / 1_048_576).toFixed(0) + ' MB';
-  if (n >= 1_024) return (n / 1_024).toFixed(0) + ' KB';
-  return n + ' B';
-};
-
 /** tách số + đơn vị kiểu mockup: 413.1 M / 1.06 B / 776 K */
 export const fmtSplit = (v: number): { num: string; unit: string } => {
   const av = Math.abs(v);

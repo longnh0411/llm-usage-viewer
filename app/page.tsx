@@ -11,7 +11,6 @@ import {
 import type { SourceInfoDto } from '@/lib/types';
 import type { SessionRow } from '@/lib/types';
 import { DailyChart } from '@/app/_components/DailyChart';
-import { DataSyncDialog } from '@/app/_components/DataSyncDialog';
 import { SessionDrawer } from '@/app/_components/SessionDrawer';
 import { QuotaCards } from '@/app/_components/QuotaCards';
 import { ProviderKeys } from '@/app/_components/ProviderKeys';
@@ -62,7 +61,6 @@ export default function DashboardPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [openHistory, setOpenHistory] = useState<string[]>([]);
   const [keysOpen, setKeysOpen] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   /* đổi nguồn + nhớ lựa chọn cho lần reload sau */
@@ -199,18 +197,16 @@ export default function DashboardPage() {
         onSelectSource={selectSource}
         onRefresh={refresh}
         onExportJson={exportJson}
-        onOpenSync={() => setSyncOpen(true)}
       />
 
       <ProviderKeys open={keysOpen} onClose={() => setKeysOpen(false)} />
-      <DataSyncDialog open={syncOpen} onClose={() => setSyncOpen(false)} />
 
       <div className="w-full flex-1 min-h-0 overflow-y-auto xl:overflow-hidden flex flex-col gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6">
         <main className="flex-1 min-h-0 min-w-0">
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 xl:h-full">
         <div className="flex min-w-0 flex-col gap-6 xl:h-full xl:overflow-y-auto">
         {/* ===================== HẠN MỨC PROVIDER ===================== */}
-        <div className="glass-strong glass-hover hidden rounded-2xl p-4 shadow-2xl">
+        <div className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
           <QuotaCards onOpenSettings={() => setKeysOpen(true)} />
         </div>
 
