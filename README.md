@@ -8,6 +8,7 @@ Web app **chỉ-đọc** liệt kê lịch sử phiên làm việc của **ZCode
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
 - **Hạn mức Ollama / Command Code / ZCode / OpenCode free (card trong content)**: 4 card ở đầu dashboard — avatar tròn provider + các dòng thanh tiến trình `5h` / `Tuần` và % đã dùng trực tiếp, không cần hover/click. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (cạnh tiêu đề card hạn mức), lưu ở `data/provider-keys.json`; KHÔNG đọc key từ `.env`.
+- **Luồng gọi API (cột phải dashboard)**: topology định tuyến của router — node **Router** ở giữa, node **combo** (màu hổ phách), node **provider** (màu xanh lá = Ollama, hổ phách = GLM). Tia laser chạy dọc cạnh đang có request; cạnh không hoạt động vẽ nét đứt. Node Router sáng viền vàng + badge đếm số request đang chạy. Dưới graph là *Request gần nhất* (model → combo → model đã phục vụ → status). Dữ liệu đến từ `GET /api/router-flow` (poll 1s) — router ghi log mỗi request vào buffer in-memory `lib/router/flow.ts`.
 
 > **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB và nguồn **OpenCode** (adapter dựng lại bảng `message`/`part` từ DB của OpenCode).
 
@@ -146,6 +147,8 @@ curl http://127.0.0.1:3111/api/v1/chat/completions \
 - API: `GET /api/combos`, `POST /api/combos`, `PATCH /api/combos/:id`, `DELETE /api/combos/:id`.
 - Quản lý trong panel **Router LLM** của dashboard (mục *Combo*).
 - Quy tắc quyết định fallback lấy nguyên từ 9Router (`open-sse/services/accountFallback.js`).
+- Bản đồ định tuyến (combo → model → provider) hiển thị ở cột phải dashboard — xem mục *Luồng gọi API*.
+- `GET /api/router-flow` trả về request đang chạy + lịch sử gần đây (buffer in-memory, mất khi restart server).
 
 ### Đăng nhập
 
@@ -168,6 +171,7 @@ app/                    # Next.js App Router (page + api routes)
                       # dashboard = card view, subagent inline trong card cha
   components/           # DailyChart, QuotaCards (4 card hạn mức trong content), SessionDrawer, LiveTokens, SessionContext
                       # DashboardHeader, KpiCard, SessionCard — các khối UI tách từ app/page.tsx
+                      # RoutingFlow — cột phải dashboard: topology định tuyến (ReactFlow) CLI → combo → provider
   api/v1/               # router proxy: chat/completions (openai) + messages (anthropic)
   api/combos/           # CRUD combo (fallback)
   api/auth/             # login / logout / status
@@ -182,6 +186,7 @@ lib/
     chat.ts             # pipeline: detect format -> dịch -> gọi upstream -> stream/JSON
     combo.ts            # chiến lược fallback (thử model sau khi model trước lỗi)
     combos-db.ts        # lưu combo trong data/router.sqlite
+    flow.ts             # buffer in-memory: request đang chạy + lịch sử định tuyến
     model-catalog.ts    # danh mục model (model string dạng provider/model)
     glm-credential.ts   # token GLM: key trong app, fallback DB 9Router
     providers/          # registry (ollama + glm) + schema

@@ -12,6 +12,7 @@
     "start": "bun --bun next start -H 127.0.0.1 -p 3111"
   },
   "dependencies": {
+    "@xyflow/react": "^12.10.1",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.18",
     "lucide-react": "^1.59.0",

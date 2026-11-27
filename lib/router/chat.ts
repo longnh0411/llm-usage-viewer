@@ -27,6 +27,7 @@ import { resolveModel, glmEndpointFor, type RouterProviderId } from './model-cat
 import { getProviderKey } from '../provider-keys';
 import { getGlmToken } from './glm-credential';
 import { resolveComboModels, runComboFallback } from './combo';
+import { beginFlow, endFlow, updateFlow } from './flow';
 
 export type SourceFormat = 'openai' | 'claude';
 
@@ -249,12 +250,72 @@ export async function handleRouterChat(
   // Model có thể là tên combo → thử lần lượt từng model trong combo.
   const comboModels = resolveComboModels(model);
   if (comboModels) {
-    return runComboFallback(comboModels, (comboModel) =>
-      callSingleModel(body, comboModel, sourceFormat),
-    );
+    // Model trong combo phục vụ được là model đầu tiên trả 2xx.
+    let served: string | null = null;
+    const flowId = beginFlow({ requested: model, combo: model, model: null, provider: null });
+    const res = await runComboFallback(comboModels, async (comboModel) => {
+      const r = await callSingleModel(body, comboModel, sourceFormat);
+      if (r.ok) {
+        served = comboModel;
+        updateFlow(flowId, {
+          provider: resolveModel(comboModel)?.provider ?? null,
+          model: comboModel,
+        });
+      }
+      return r;
+    });
+    const event = {
+      requested: model,
+      combo: model,
+      provider: served ? (resolveModel(served)?.provider ?? null) : null,
+      model: served,
+      status: res.status,
+    };
+    return closeFlowOnBodyEnd(res, flowId, event);
   }
 
-  return callSingleModel(body, model, sourceFormat);
+  const provider = resolveModel(model)?.provider ?? null;
+  const flowId = beginFlow({ requested: model, combo: null, model, provider });
+  const res = await callSingleModel(body, model, sourceFormat);
+  const event = { requested: model, combo: null, provider, model, status: res.status };
+  return closeFlowOnBodyEnd(res, flowId, event);
+}
+
+/**
+ * Giữ laser sáng tới khi body response kết thúc (stream) — gọi endFlow khi
+ * body đóng. Body rỗng thì đóng ngay.
+ */
+function closeFlowOnBodyEnd(
+  res: Response,
+  flowId: number,
+  event: { requested: string; combo: string | null; provider: string | null; model: string | null; status: number },
+): Response {
+  if (!res.body) {
+    endFlow(flowId, event);
+    return res;
+  }
+  const reader = res.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          endFlow(flowId, event);
+          controller.close();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (e) {
+        endFlow(flowId, { ...event, status: 499 });
+        controller.error(e);
+      }
+    },
+    cancel(reason) {
+      endFlow(flowId, { ...event, status: 499 });
+      void reader.cancel(reason);
+    },
+  });
+  return new Response(body, { status: res.status, headers: res.headers });
 }
 
 /**
