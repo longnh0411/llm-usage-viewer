@@ -1,0 +1,23 @@
+{
+  "combos": [
+    {
+      "id": "57ef43ea-1b77-4a8b-bd34-2f9853b1a760",
+      "name": "Opus",
+      "models": [
+        "ollama/glm-5.3-flash:cloud",
+        "glm/glm-5"
+      ],
+      "createdAt": "2026-11-27T07:04:12.363Z",
+      "updatedAt": "2026-11-27T07:04:12.363Z"
+    },
+    {
+      "id": "2812376e-9961-4676-933f-e8bfd28f0408",
+      "name": "Sonnet",
+      "models": [
+        "ollama/minimax-m3.1-flash:cloud"
+      ],
+      "createdAt": "2026-11-27T07:04:27.051Z",
+      "updatedAt": "2026-11-27T07:04:27.051Z"
+    }
+  ]
+}

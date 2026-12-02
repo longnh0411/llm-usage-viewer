@@ -1,0 +1,28 @@
+auth-status-unauth	200	application/json;charset=utf-8
+auth-login-wrong	401	application/json;charset=utf-8
+auth-login-ok	200	application/json;charset=utf-8
+auth-status	200	application/json;charset=utf-8
+auth-logout-shape	200	application/json;charset=utf-8
+sources	200	application/json;charset=utf-8
+sessions-default	200	application/json;charset=utf-8
+sessions-sub	200	application/json;charset=utf-8
+sessions-source2	200	application/json;charset=utf-8
+live-no-id	200	application/json;charset=utf-8
+daily-today	200	application/json;charset=utf-8
+daily-7d	200	application/json;charset=utf-8
+quota	200	application/json;charset=utf-8
+zcode-quota	200	application/json;charset=utf-8
+commandcode-quota	200	application/json;charset=utf-8
+opencode-quota	200	application/json;charset=utf-8
+provider-keys	200	application/json;charset=utf-8
+combos	200	application/json;charset=utf-8
+router-flow	200	application/json;charset=utf-8
+session-detail	200	application/json;charset=utf-8
+session-context	200	application/json;charset=utf-8
+error-sessions-badsource	404	application/json;charset=utf-8
+error-daily-badsource	404	application/json;charset=utf-8
+error-session-404	404	application/json;charset=utf-8
+sse-chat-completions	200	text/event-stream; charset=utf-8
+sse-messages	200	text/event-stream; charset=utf-8
+schema/router.sql	DUMPED	-
+schema/claude-cache.sql	DUMPED	-

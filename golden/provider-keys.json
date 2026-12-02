@@ -1,0 +1,16 @@
+{
+  "keys": {
+    "ollama": {
+      "configured": true,
+      "source": "file"
+    },
+    "zcode": {
+      "configured": true,
+      "source": "file"
+    },
+    "commandcode": {
+      "configured": false,
+      "source": null
+    }
+  }
+}

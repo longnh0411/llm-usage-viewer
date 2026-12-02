@@ -1,0 +1,21 @@
+{
+  "sources": [
+    {
+      "id": "claude-live",
+      "kind": "claude",
+      "label": "Claude Code",
+      "sizeBytes": 383621657,
+      "mtimeMs": 1796195332735.4375,
+      "isSelf": true
+    },
+    {
+      "id": "opencode-live",
+      "kind": "opencode",
+      "label": "OpenCode",
+      "sizeBytes": 169640184,
+      "mtimeMs": 1796006526972.0208,
+      "isSelf": true
+    }
+  ],
+  "selfLabel": "work"
+}
