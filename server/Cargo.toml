@@ -1,0 +1,20 @@
+[package]
+name = "zuv-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+jsonwebtoken = "9"
+bcrypt = "0.17"
+chrono = "0.4"
+chrono-tz = "0.10"
+dirs = "6"
+regex = "1"
+rand = "0.8"
+hostname = "0.4"

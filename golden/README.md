@@ -38,3 +38,4 @@ hardcode. Chú ý: script thử 1 lần login sai mật khẩu để khoá shape
 `golden/schema/*.sql` — dump `.schema` của `data/router.sqlite` và `data/claude-cache.sqlite`.
 Bản Rust (rusqlite) phải tạo đúng schema này. `db-live.sql` (từ `~/.zcode/cli/db/db.sqlite`)
 chỉ có trên máy có ZCode CLI — bỏ qua nếu thiếu.
+fixture router-flow: đặt về trạng thái idle (đúng contract) — event thật sẽ được so khi P3

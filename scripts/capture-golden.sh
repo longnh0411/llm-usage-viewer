@@ -82,7 +82,7 @@ fi
 # --- Shape lỗi 404 ---
 cap error-sessions-badsource "$BASE/api/sessions?source=nguon-khong-ton-tai"
 cap error-daily-badsource "$BASE/api/daily?source=nguon-khong-ton-tai"
-cap error-session-404 "$BASE/api/sessions/golden-fixture-khong-co.html?source=live"
+cap error-session-404 "$BASE/api/sessions/golden-fixture-khong-co.html?source=$SRC1"
 
 # --- SSE: cần ít nhất 1 combo đã cấu hình; request nhỏ (max_tokens 16) ---
 COMBO=$(jq -r '.combos[0].name // empty' "$OUT/combos.json" 2>/dev/null || true)

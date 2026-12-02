@@ -14,3 +14,5 @@ windows-tray/server.log
 windows-tray/server.err.log
 gui-test-screenshots/
 .playwright-mcp/
+.run-data/
+server/target/
