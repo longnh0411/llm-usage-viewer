@@ -43,6 +43,13 @@ fn file_response(data: std::borrow::Cow<'static, [u8]>, mime: &'static str) -> R
     resp
 }
 
+async fn serve_index() -> Response {
+    let Some(content) = EmbedFrontend::get("index.html") else {
+        return (StatusCode::NOT_FOUND, "missing index").into_response();
+    };
+    file_response(content.data, "text/html; charset=utf-8")
+}
+
 pub fn static_routes() -> Router {
-    Router::new().fallback_service(Router::new().route("/{*path}", get(serve_file)))
+    Router::new().route("/", get(serve_index)).fallback_service(Router::new().route("/{*path}", get(serve_file)))
 }
