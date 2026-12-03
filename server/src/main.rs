@@ -10,6 +10,7 @@ mod opencode;
 mod provider_keys;
 mod queries;
 mod quota;
+mod router;
 mod sources;
 mod types;
 
@@ -20,6 +21,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+
+use crate::router::chat::detect_source_format;
 
 fn err_json(status: StatusCode, msg: &str) -> Response {
     (status, Json(json!({ "error": msg }))).into_response()
@@ -443,9 +446,10 @@ async fn main() {
         .route("/api/combos", get(h_combos).post(h_combos_post))
         .route("/api/combos/{id}", axum::routing::patch(h_combo_patch).delete(h_combo_delete))
         .route("/api/router-flow", get(h_router_flow))
-        // v1 proxy (P3) — hiện stub
-        .route("/api/v1/chat/completions", post(stub_v1).options(stub_v1_options))
-        .route("/api/v1/messages", post(stub_v1).options(stub_v1_options))
+        // v1 proxy (P3): POST /api/v1/chat/completions + POST /api/v1/messages
+        // (OPTIONS cho CORS).
+        .route("/api/v1/chat/completions", post(handle_v1).options(handle_v1_options))
+        .route("/api/v1/messages", post(handle_v1).options(handle_v1_options))
         .layer(axum::middleware::from_fn(auth::require_auth));
 
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
@@ -454,10 +458,11 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
-async fn stub_v1() -> Response {
-    err_json(StatusCode::INTERNAL_SERVER_ERROR, "P3 chưa port")
+async fn handle_v1(Json(body): Json<Value>) -> Response {
+    let source_format = crate::router::chat::detect_source_format(&body);
+    crate::router::chat::handle_router_chat(source_format, body).await
 }
-async fn stub_v1_options() -> Response {
+async fn handle_v1_options() -> Response {
     use axum::http::header;
     let mut resp = StatusCode::OK.into_response();
     let h = resp.headers_mut();

@@ -32,15 +32,14 @@ Quyết định lớn: **chỉ chuyển backend sang Rust**. Frontend build stat
 2. ✅ Schema: `golden/schema/router.sql`, `golden/schema/claude-cache.sql` (máy này chưa có `db.sqlite` live — bỏ qua).
 3. ✅ Quy ước so khớp: `golden/README.md` — JSON so cấu trúc (field + kiểu), SSE so loại event + thứ tự, status code khớp chính xác.
 
-### P1 — Scaffold + API đọc (≈2k LOC)
-- Cargo workspace `server/`, axum trên 3111, tự chạy được với healthcheck.
-- Port: `/api/daily`, `/api/live`, `/api/sessions*`, `/api/sources`, `/api/quota`, `/api/commandcode-quota`, `/api/opencode-quota`, `/api/zcode-quota`, `/api/router-flow` — đọc cùng DB cũ.
-- Port logic parse JSONL Claude (`lib/claude.ts`) và queries (`lib/queries.ts`).
-- Test: mỗi endpoint đối chiếu golden fixture của P0.
+### P1 — Scaffold + API đọc (≈2k LOC) ✅ **XONG 2026-12-02**
+- ✅ Cargo workspace `server/` (axum + tokio + rusqlite bundled), chạy song song cổng 3112 qua `scripts/run-rust.sh` (data riêng `.run-data/` copy từ `data/`).
+- ✅ Port: sessions/daily/live/sources/quota ×4/router-flow(stub) — commit `f90f737`.
+- ✅ `scripts/compare-golden.sh` so shape tự động: 24/24 endpoint JSON khớp golden.
 
-### P2 — Auth + CRUD
-- `/api/auth/*`: bcrypt verify, JWT cookie (`jsonwebtoken`), rate-limit lock (`lib/router/auth`).
-- `/api/provider-keys` (GET/ghi `provider-keys.json`), `/api/combos` + PATCH (CRUD `router.sqlite` — phải tái tạo đúng schema/migration của `combos-db`).
+### P2 — Auth + CRUD ✅ **XONG 2026-12-02**
+- ✅ `/api/auth/*`: JWT HS256 cookie + bcrypt + limiter 5 lần sai (30s→2m→10m→30m) — khớp shape 401/429.
+- ✅ `/api/provider-keys` GET/POST, `/api/combos` GET/POST/PATCH/DELETE (schema `router.sqlite` giữ nguyên).
 
 ### P3 — Router proxy (nặng nhất, tách nhỏ theo module)
 Port theo thứ tự phụ thuộc, mỗi module 1 bộ test fixture riêng:
@@ -51,10 +50,10 @@ Port theo thứ tự phụ thuộc, mỗi module 1 bộ test fixture riêng:
 5. `services/` oauthCredentialManager, tokenRefresh, accountFallback — **bắt buộc test với credential thật**, phần này sai là mất đăng nhập upstream.
 - Endpoint cuối: `/api/v1/chat/completions`, `/api/v1/messages` (kèm CORS OPTIONS), stream không buffer.
 
-### P4 — Frontend static export + nhúng vào binary
-- `next.config.mjs` thêm `output: 'export'`, build ra `./out`.
-- Xác nhận mọi page là client component (fetch `/api` client-side) — nếu có server component fetch data thì sửa trước.
-- `rust-embed` nhúng `./out` vào binary; axum serve asset nhúng + fallback `/api`. Fallback nếu export vướng: chạy `next start` ở 3112, Rust proxy qua — quyết định khi gặp.
+### P4 — Frontend Vite SPA + nhúng vào binary ✅ *(điều chỉnh: Next `output:'export'` không khả thi vì mọi route /api là force-dynamic → build export sẽ lỗi; app chỉ có 3 page thuần client nên chuyển sang Vite SPA là đúng mục tiêu single-binary)*
+- `frontend/` — Vite + React (giữ nguyên `app/_components`, tailwind v4, recharts/xyflow/lucide).
+- Định tuyến: 3 page (`/`, `/login`, `/router`) theo path, fetch `/api` client-side như cũ.
+- Build ra `frontend/dist`, `rust-embed` nhúng vào binary; axum serve asset + fallback index.html cho SPA route.
 
 ### P5 — Đóng gói app Linux + Windows
 
