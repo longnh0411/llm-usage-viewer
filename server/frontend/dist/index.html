@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07090e" />
+    <meta
+      name="description"
+      content="Thống kê token input/output/cache theo session, turn, tool, agent từ lịch sử ZCode & Claude Code — chỉ đọc, không ghi vào DB nguồn"
+    />
+    <meta name="application-name" content="LLM Usage Viewer" />
+    <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="icon" href="/icons/icon-512.png" sizes="512x512" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>LLM Usage Viewer</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('zuv-theme');
+          if (t === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-pAjx-fq_.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-JW7s2a5g.css">
+  </head>
+  <body class="bg-obsidian-950 text-obsidian-text font-sans antialiased min-h-screen selection:bg-accent-violet selection:text-white">
+    <div id="root"></div>
+  </body>
+</html>

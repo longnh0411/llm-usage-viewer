@@ -16,3 +16,5 @@ gui-test-screenshots/
 .playwright-mcp/
 .run-data/
 server/target/
+*.deb
+packaging/linux/zcode-usage-viewer/zuv-server

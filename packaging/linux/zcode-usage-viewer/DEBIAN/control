@@ -1,0 +1,8 @@
+Package: zcode-usage-viewer
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: LongNH94 <longnh94@fpt.com>
+Depends: libayatana-appindicator3-1, libdbus-1-3, libgtk-3-0
+Description: Backend Rust của zcode-usage-viewer (server + frontend Vite SPA embed trong binary)
