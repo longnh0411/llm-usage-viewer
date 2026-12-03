@@ -55,7 +55,7 @@ Port theo thứ tự phụ thuộc, mỗi module 1 bộ test fixture riêng:
 - Định tuyến: 3 page (`/`, `/login`, `/router`) theo path, fetch `/api` client-side như cũ.
 - Build ra `frontend/dist`, `rust-embed` nhúng vào binary; axum serve asset + fallback index.html cho SPA route.
 
-### P5 — Đóng gói app Linux + Windows
+### P5 — Đóng gói app Linux + Windows (tray-icon added to Cargo.toml; integration code chờ verify trên máy có libayatana)
 
 Vấn đề phải sửa trước: app hiện ghi data theo `process.cwd()` (`data/provider-keys.json`, `data/router.sqlite`… — xem `lib/provider-keys.ts:7`) — exe chạy từ thư mục bất kỳ sẽ không tìm thấy data. Vì vậy:
 

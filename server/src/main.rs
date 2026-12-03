@@ -3,6 +3,7 @@
 
 mod auth;
 mod claude;
+mod static_assets;
 mod combos;
 mod context_window;
 mod db;
@@ -23,6 +24,8 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 use crate::router::chat::detect_source_format;
+
+use rust_embed::RustEmbed;
 
 fn err_json(status: StatusCode, msg: &str) -> Response {
     (status, Json(json!({ "error": msg }))).into_response()
@@ -451,6 +454,9 @@ async fn main() {
         .route("/api/v1/chat/completions", post(handle_v1).options(handle_v1_options))
         .route("/api/v1/messages", post(handle_v1).options(handle_v1_options))
         .layer(axum::middleware::from_fn(auth::require_auth));
+
+    // P4: gắn static frontend (Vite SPA build) vào binary; non-/api → index.html.
+    let app = app.fallback_service(static_assets::static_routes());
 
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     println!("[zuv] listening on http://{addr}");
