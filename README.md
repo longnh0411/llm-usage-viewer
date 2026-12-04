@@ -70,6 +70,9 @@ Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứn
 
 ## Icon trên thanh trên cùng (Ubuntu/GNOME)
 
+> **Bản Rust** (`server/`) đã gộp tray vào binary: `server/src/tray.rs` — menu *Mở dashboard* / *Thoát*,
+> backend KSNI (D-Bus), icon nhúng sẵn trong binary. Bản Next.js cũ vẫn dùng script Python bên dưới.
+
 `tray/llm-usage-viewer-tray.py` là một **AppIndicator (StatusNotifierItem)** — hiện icon cạnh các icon Docker/ZCode ở góc phải thanh trên cùng:
 
 - **Click trái**: mở dashboard (tự `systemctl --user start` nếu service đang dừng).

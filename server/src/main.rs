@@ -14,6 +14,8 @@ mod quota;
 mod router;
 mod sources;
 mod types;
+#[cfg(target_os = "linux")]
+mod tray;
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -457,6 +459,12 @@ async fn main() {
 
     // P4: gắn static frontend (Vite SPA build) vào binary; non-/api → index.html.
     let app = app.fallback_service(static_assets::static_routes());
+
+    // P5: tray icon (Linux) — chạy thread riêng (backend KSNI tự lo event loop).
+    #[cfg(target_os = "linux")]
+    if std::env::var("ZUV_NO_TRAY").is_err() {
+        tray::spawn(port);
+    }
 
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     println!("[zuv] listening on http://{addr}");

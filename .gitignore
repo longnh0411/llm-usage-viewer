@@ -17,4 +17,4 @@ gui-test-screenshots/
 .run-data/
 server/target/
 *.deb
-packaging/linux/zcode-usage-viewer/zuv-server
+packaging/linux/zcode-usage-viewer/usr/bin/

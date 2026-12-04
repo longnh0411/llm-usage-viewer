@@ -55,17 +55,19 @@ Port theo thứ tự phụ thuộc, mỗi module 1 bộ test fixture riêng:
 - Định tuyến: 3 page (`/`, `/login`, `/router`) theo path, fetch `/api` client-side như cũ.
 - Build ra `frontend/dist`, `rust-embed` nhúng vào binary; axum serve asset + fallback index.html cho SPA route.
 
-### P5 — Đóng gói app Linux + Windows (tray-icon added to Cargo.toml; integration code chờ verify trên máy có libayatana)
+### P5 — Đóng gói app Linux + Windows ✅ *(phần Linux xong; Windows binary chờ GHA matrix)*
 
 Vấn đề phải sửa trước: app hiện ghi data theo `process.cwd()` (`data/provider-keys.json`, `data/router.sqlite`… — xem `lib/provider-keys.ts:7`) — exe chạy từ thư mục bất kỳ sẽ không tìm thấy data. Vì vậy:
 
 1. **Thư mục data chuẩn từng OS**: `dirs::data_dir()/zcode-usage-viewer` (`~/.local/share/zcode-usage-viewer` trên Linux, `%APPDATA%\zcode-usage-viewer` trên Windows). Giữ env override `ZUV_DATA_DIR`. Lần chạy đầu: nếu thấy `data/` cũ cạnh binary hoặc trong cwd → tự copy sang chỗ mới (một lần, ghi log).
-2. **Tray tích hợp trong binary** (`tray-icon`): chạy server + tray trong cùng tiến trình — menu: *Mở dashboard* (mở browser 127.0.0.1:3111), *Thoát*. Xoá hẳn `tray/` (Python) và `windows-tray/` (PowerShell) — bớt 2 script phải bảo trì.
-   - Lưu ý Linux: `tray-icon` cần `libayatana-appindicator3` lúc build + runtime (ghi vào README; thiếu package thì ẩn tray, server vẫn chạy).
-3. **Tự khởi động**: Linux — systemd user unit như hiện tại (`ExecStart` = binary); Windows — shortcut vào thư mục Startup hoặc registry Run key trỏ exe.
+2. ✅ **Tray tích hợp trong binary** (`tray-icon`): chạy server + tray trong cùng tiến trình — menu: *Mở dashboard* (mở browser 127.0.0.1:3111), *Thoát*. Code: `server/src/tray.rs`.
+   - Backend **KSNI** (StatusNotifierItem qua D-Bus) — không cần GTK/libxdo, chạy được trên GNOME (ayatana extension), KDE, Sway. Không có watcher D-Bus → in log, ẩn tray, server vẫn chạy (`ZUV_NO_TRAY=1` để tắt hẳn).
+   - Icon 64×64 RGBA nhúng sẵn (`server/assets/icon.rgba`, decode từ `tray/icon.png`) → không phụ thuộc file ngoài lúc chạy.
+   - Script tray Python (`tray/llm-usage-viewer-tray.py`) còn dùng cho bản Next.js cũ; xoá sau khi cutover (P6).
+3. **Tự khởi động**: ✅ Linux — systemd user unit `zcode-usage-viewer.service` (đính kèm trong .deb, `ExecStart=/usr/bin/zuv-server`); Windows — shortcut vào thư mục Startup hoặc registry Run key trỏ exe.
 4. **Build 2 platform**: GitHub Actions matrix (`ubuntu-latest` → binary Linux; `windows-latest` → `.exe`), đính artifact vào mỗi GitHub Release. `rusqlite` bundled + `rust-embed` đều build gọn trên GHA; không cần cross-compile tay.
 5. **Sản phẩm**:
-   - Linux: 1 file `zcode-usage-viewer` (chmod +x, chạy là có web + tray) — thêm AppImage sau nếu muốn double-click.
+   - Linux: `.deb` (`zcode-usage-viewer_0.1.0_amd64.deb`, build bằng `scripts/build-deb.sh`) chứa `usr/bin/zuv-server` + desktop entry + icon hicolor + systemd user unit → app hiện trong menu ứng dụng (icon desktop). Thêm AppImage sau nếu muốn double-click.
    - Windows: `zcode-usage-viewer-windows.zip` chứa 1 exe portable — không cần cài đặt.
 
 ### P6 — Cutover
@@ -89,4 +91,4 @@ login → 200 + cookie
 3. **Schema `router.sqlite`** do code tạo — Rust phải tái tạo đúng từng version migration, nếu không combo/key người dùng mất.
 4. Static export có thể vướng server component — kiểm tra ở P4, có fallback sẵn.
 5. **Data dir đổi chỗ khi đóng gói** — migration `data/` cũ → thư mục OS chuẩn phải chạy đúng 1 lần, nếu sai người dùng mất API key/combo. Backup file cũ thay vì xoá.
-6. **Tray Linux** phụ thuộc `libayatana-appindicator3` — máy thiếu package thì ẩn tray (server vẫn chạy), không chết app.
+6. **Tray Linux** dùng KSNI qua D-Bus — máy không có StatusNotifierWatcher (GNOME cần extension `gnome-shell-extension-appindicator`) thì ẩn tray (server vẫn chạy), không chết app.

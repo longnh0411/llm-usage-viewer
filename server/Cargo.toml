@@ -24,6 +24,9 @@ rand = "0.8"
 hostname = "0.4"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-tray-icon = { version = "0.25", features = ["libappindicator"] }
+# KSNI (StatusNotifierItem qua D-Bus): không cần GTK/libxdo, chạy được trên
+# GNOME (ayatana extension), KDE, Sway. Thiếu watcher D-Bus → ẩn tray.
+tray-icon = { version = "0.25", default-features = false, features = ["ksni"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+tray-icon = { version = "0.25", default-features = false }
