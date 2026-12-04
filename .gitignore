@@ -8,7 +8,7 @@ data/
 *.sqlite-wal
 gui-test-screenshots/
 .playwright-mcp/
-.run-data/
+golden/
 server/target/
 *.deb
 packaging/linux/zcode-usage-viewer/usr/bin/
