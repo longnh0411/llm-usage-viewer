@@ -7,8 +7,8 @@ Web app **chỉ-đọc** liệt kê lịch sử phiên làm việc của **ZCode
 - **Theo tool**: mỗi loại tool gọi bao nhiêu lần, tốn bao nhiêu thời gian/output — token được **phân bổ xấp xỉ** theo turn (mỗi turn có N tool thì chia đều N phần; tổng luôn khớp đúng tổng phiên, đã kiểm chứng ±0 token).
 - **Theo agent/task**: các phiên con (`sess_subagent_*` — task chạy bằng Agent tool) là 1 bảng riêng trong panel chi tiết.
 - **Token theo ngày** (đầu trang dashboard): chart chồng màu fresh/cache/out/reasoning với cửa sổ **Hôm nay (theo giờ, từ 00:00 — mặc định) / 1 tuần / 1 tháng / 3 tháng / Tất cả** (Tất cả tính từ request đầu tiên trong nguồn, capped 400 ngày), timezone Việt Nam — gộp từ `started_at` từng request, cả 3 nguồn đều xem được.
-- **Hạn mức Ollama / Command Code / ZCode / OpenCode free (card trong content)**: 4 card ở đầu dashboard — avatar tròn provider + các dòng thanh tiến trình `5h` / `Tuần` và % đã dùng trực tiếp, không cần hover/click. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (cạnh tiêu đề card hạn mức), lưu ở `data/provider-keys.json`; KHÔNG đọc key từ `.env`.
-- **Luồng gọi API (cột phải dashboard)**: topology định tuyến của router — node **Router** ở giữa, node **combo** (màu hổ phách), node **provider** (màu xanh lá = Ollama, hổ phách = GLM). Tia laser chạy dọc cạnh đang có request; cạnh không hoạt động vẽ nét đứt. Node Router sáng viền vàng + badge đếm số request đang chạy. Dưới graph là *Request gần nhất* (model → combo → model đã phục vụ → status). Dữ liệu đến từ `GET /api/router-flow` (poll 1s) — router ghi log mỗi request vào buffer in-memory `lib/router/flow.ts`.
+- **Hạn mức Ollama / Command Code / ZCode / OpenCode free (card trong content)**: 4 card ở đầu dashboard — avatar tròn provider + các dòng thanh tiến trình `5h` / `Tuần` và % đã dùng trực tiếp, không cần hover/click. Ollama: `GET /api/balance` + `/api/usage` (cửa sổ 5h/tuần + model, tổng requests 7d). Command Code: `GET /alpha/billing/credits` (5h/tuần used/cap/reset + credit còn lại tháng/mua/tặng) + `subscriptions`/`usage/summary` cho block hạn mức tháng (used/allowance + mốc reset kỳ billing; fallback env `COMMAND_CODE_MONTHLY_CREDITS`). ZCode: endpoint monitor của ZCode Desktop. **OpenCode free**: không có API quota công khai (tính theo IP, secret server) → đếm request assistant của model free trong DB local theo **ngày UTC**, so với cap ước tính env `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200/ngày/model), kèm countdown reset 00:00 UTC. Server cache 60s (OpenCode 30s), client chỉ poll khi tab đang focus. Key các provider nhập trong popup **🔑 Cấu hình API key** (cạnh tiêu đề card hạn mức), lưu ở `provider-keys.json` trong thư mục data; KHÔNG đọc key từ `.env`.
+- **Luồng gọi API (cột phải dashboard)**: topology định tuyến của router — node **Router** ở giữa, node **combo** (màu hổ phách), node **provider** (màu xanh lá = Ollama, hổ phách = GLM). Tia laser chạy dọc cạnh đang có request; cạnh không hoạt động vẽ nét đứt. Node Router sáng viền vàng + badge đếm số request đang chạy. Dưới graph là *Request gần nhất* (model → combo → model đã phục vụ → status). Dữ liệu đến từ `GET /api/router-flow` (poll 1s) — router ghi log mỗi request vào buffer in-memory `server/src/router/flow.rs`.
 
 > **Nội dung chat (Context phiên)** chỉ đọc được ở nguồn **live** của máy sở hữu DB và nguồn **OpenCode** (adapter dựng lại bảng `message`/`part` từ DB của OpenCode).
 
@@ -26,62 +26,64 @@ App chỉ **mở SQLite ở chế độ readonly** — không bao giờ ghi/xóa
 
 ## Chạy
 
-App chỉ cần **Bun 1.4+**, chạy thẳng (không dùng Docker):
+App giờ là **1 binary Rust duy nhất** (frontend Vite SPA nhúng sẵn bên trong):
 
 ```bash
-bun install
-bun run dev          # http://127.0.0.1:3110 (chế độ dev)
-# hoặc bản production nhẹ hơn:
-bun run build && bun run start   # http://127.0.0.1:3111
+# Cài từ .deb (đã gồm desktop entry + icon + systemd user unit)
+sudo dpkg -i zcode-usage-viewer_0.1.0_amd64.deb
+systemctl --user enable --now zcode-usage-viewer.service
+
+# Hoặc chạy thẳng từ source
+cargo build --release --manifest-path server/Cargo.toml
+./server/target/release/zuv-server        # http://127.0.0.1:3111
 ```
 
-Yêu cầu folder `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR` trong `.env`.
+- Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN.
+- **Thư mục data**: `dirs::data_dir()/zcode-usage-viewer` (`~/.local/share/zcode-usage-viewer` trên Linux, `%APPDATA%\zcode-usage-viewer` trên Windows). Override bằng env `ZUV_DATA_DIR`. Lần chạy đầu tự copy `data/` cũ (cạnh binary hoặc trong cwd) sang chỗ mới — chỉ copy, không bao giờ xoá.
+- Cần `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt `ZCODE_DB_DIR` trong `.env`.
+- Đọc DB bằng `rusqlite` (bundled SQLite) ở chế độ readonly — không cần native addon, không cần build tools.
+- `PORT` override cổng (mặc định 3111).
 
-- Server **chỉ lắng nghe 127.0.0.1** — không mở ra LAN (`-H 127.0.0.1` trong script `dev`/`start`).
-- Tạo file `.env` (đã gitignore) cùng thư mục repo và đặt `MACHINE_LABEL=home` + đường dẫn theo OS:
-  - Linux/macOS: `ZCODE_DB_DIR=$HOME/.zcode/cli/db`
-  - Windows: `ZCODE_DB_DIR=C:\Users\<tên>\.zcode\cli\db`
-- Đọc DB bằng **`bun:sqlite`** (built-in của Bun) — không cần native addon, không cần build tools.
-  - `bun --bun` ép Next chạy trên **runtime Bun** (cần thiết: `bun:sqlite` chỉ có trong Bun).
-- **Tự khởi động khi bật máy** (Windows): dùng sẵn thư mục `windows-tray/` — tạo shortcut tới `windows-tray\tray-app.vbs` đặt vào `shell:startup`; khi bật máy có icon tray, click là mở trang.
+### Build lại từ source
+
+```bash
+cd frontend && bun install && bun run build     # → frontend/dist (rust-embed nhúng lúc compile)
+cp -r frontend/dist server/frontend/dist        # rust-embed đọc từ server/frontend/dist
+cargo build --release --manifest-path server/Cargo.toml
+./scripts/build-deb.sh                          # → zcode-usage-viewer_0.1.0_amd64.deb
+```
 
 ## Tự khởi động khi bật máy (Ubuntu/Linux)
 
-Repo có `start.sh` — tự `bun run build` nếu chưa có `.next/BUILD_ID`, rồi `bun run start` ở port 3111. systemd **user service** `~/.config/systemd/user/llm-usage-viewer.service` gọi script này:
+systemd **user service** `zcode-usage-viewer.service` (đính kèm trong .deb ở `/usr/lib/systemd/user/`):
 
 ```bash
-systemctl --user enable --now llm-usage-viewer.service
-systemctl --user status llm-usage-viewer.service
-journalctl --user -u llm-usage-viewer.service -f   # xem log
+systemctl --user enable --now zcode-usage-viewer.service
+systemctl --user status zcode-usage-viewer.service
+journalctl --user -u zcode-usage-viewer.service -f   # xem log
 ```
 
 - Đã bật `loginctl enable-linger $USER` → service chạy ngay khi bật máy, **không cần đăng nhập**.
-- `.env` được nạp qua `EnvironmentFile` trong unit.
-- Sau khi pull code mới: `bun install` (nếu đổi deps) → `bun run build` → `systemctl --user restart llm-usage-viewer.service`.
+- Sau khi pull code mới: build lại binary → `systemctl --user restart zcode-usage-viewer.service`.
 - macOS: thêm vào Login Items.
 
 ## Icon desktop (Ubuntu)
 
-Shortcut có sẵn ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứng dụng tại `~/.local/share/applications/`):
+Shortcut ở `~/Desktop/llm-usage-viewer.desktop` (và trong menu ứng dụng tại `~/.local/share/applications/`):
 
 - Click icon → `scripts/open-app.sh` bật service nếu chưa chạy, chờ app trả lời rồi mở trình duyệt.
-- Icon lấy từ `public/icons/icon-512.png`, copy tại `~/.local/share/icons/llm-usage-viewer.png`.
+- Icon lấy từ hicolor đã cài (`/usr/share/icons/hicolor/64x64/apps/zcode-usage-viewer.png`).
 - Nếu Ubuntu hỏi "Untrusted application launcher": chuột phải → **Allow Launching**, hoặc chạy `gio set ~/Desktop/llm-usage-viewer.desktop metadata::trusted true`.
 
 ## Icon trên thanh trên cùng (Ubuntu/GNOME)
 
-> **Bản Rust** (`server/`) đã gộp tray vào binary: `server/src/tray.rs` — menu *Mở dashboard* / *Thoát*,
-> backend KSNI (D-Bus), icon nhúng sẵn trong binary. Bản Next.js cũ vẫn dùng script Python bên dưới.
+Tray đã gộp vào **binary Rust** (`server/src/tray.rs`) — server và icon chạy cùng tiến trình:
 
-`tray/llm-usage-viewer-tray.py` là một **AppIndicator (StatusNotifierItem)** — hiện icon cạnh các icon Docker/ZCode ở góc phải thanh trên cùng:
-
-- **Click trái**: mở dashboard (tự `systemctl --user start` nếu service đang dừng).
-- **Menu**: trạng thái service, Mở dashboard, Khởi động lại service, Bật/Dừng service, Xem log service.
-- Chỉ dùng PyGObject/Gio có sẵn trên Ubuntu, **không cần cài thêm gói**; icon ở `tray/icon.png`.
-- Tự chạy khi đăng nhập qua `~/.config/autostart/llm-usage-viewer-tray.desktop` — cài lại bằng `./scripts/install-tray-autostart.sh`. Chạy tay:
-  `python3 tray/llm-usage-viewer-tray.py &`
-- Cần extension `ubuntu-appindicators@ubuntu.com` đang bật (mặc định có trên Ubuntu):
-  `gnome-extensions info ubuntu-appindicators@ubuntu.com`
+- **Menu**: *Mở dashboard* (mở `http://127.0.0.1:3111`) / *Thoát*.
+- Backend **KSNI** (StatusNotifierItem qua D-Bus) → không cần GTK/libxdo, chạy được trên GNOME (ayatana extension), KDE, Sway. Icon 64×64 nhúng sẵn trong binary.
+- Không có StatusNotifierWatcher (GNOME thiếu extension) → in log, **ẩn tray, server vẫn chạy**. Tắt hẳn: `ZUV_NO_TRAY=1`.
+- Cần extension `gnome-shell-extension-appindicator` (mặc định có trên Ubuntu):
+  `gnome-extensions info gnome-shell-extension-appindicator`
 
 ## Nguồn Claude Code (Phase 2)
 
@@ -157,60 +159,62 @@ curl http://127.0.0.1:3111/api/v1/chat/completions \
 
 App yêu cầu đăng nhập (port từ 9Router): JWT cookie HS256 24h + bcrypt, mật khẩu mặc định `123456`, khóa dần sau 5 lần sai (30s → 2m → 10m → 30m).
 
-- Đặt mật khẩu riêng: `bun -e "const b=require('bcryptjs');..."` ghi hash vào `data/auth.json`.
-- `JWT_SECRET` env để đặt secret cố định; không có thì tự sinh file `data/jwt-secret`.
+- Đặt mật khẩu riêng: ghi hash bcrypt vào `auth.json` trong thư mục data (`~/.local/share/zcode-usage-viewer/auth.json`).
+- `JWT_SECRET` env để đặt secret cố định; không có thì tự sinh file `jwt-secret` trong thư mục data.
 
 ## PWA
 
-- `app/manifest.ts` — manifest Next native (`/manifest.webmanifest`): cài home screen kiểu standalone, theme `#18181b`, icon maskable.
-- `public/sw.js` — service worker: static `.next/static` + `/icons` **cache-first**; navigation **network-first** fallback cache; `/api/*` luôn đi mạng (số liệu thống kê phải tươi). Auto-update: install bỏ qua chờ → `controllerchange` → trang tự reload đúng 1 lần.
-- `app/components/PwaRegister.tsx` — đăng ký SW + lắng nghe controllerchange; lỗi đăng ký không phá app.
-- Icons tự sinh bằng `bun scripts/gen-icons.mjs` (PNG encoder thuần JS, không cần sharp/canvas) — đổi logo thì sửa hàm `drawIcon` rồi chạy lại; `app/icon.png` là favicon (Next tự serve).
+- `frontend/public/manifest.json` — manifest PWA: cài home screen kiểu standalone, theme `#18181b`, icon maskable.
+- `frontend/public/sw.js` — service worker: static assets **cache-first**; navigation **network-first** fallback cache; `/api/*` luôn đi mạng (số liệu thống kê phải tươi). Auto-update: install bỏ qua chờ → `controllerchange` → trang tự reload đúng 1 lần.
+- `frontend/src/_components/PwaRegister.tsx` — đăng ký SW + lắng nghe controllerchange; lỗi đăng ký không phá app.
+- Icon app: `frontend/public/icon.png` (favicon) + `tray/icon.png` (icon thanh trên cùng, đã decode thành `server/assets/icon.rgba`).
 
 ## Cấu trúc
 
 ```
-app/                    # Next.js App Router (page + api routes)
-                      # dashboard = card view, subagent inline trong card cha
-  components/           # DailyChart, QuotaCards (4 card hạn mức trong content), SessionDrawer, LiveTokens, SessionContext
-                      # DashboardHeader, KpiCard, SessionCard — các khối UI tách từ app/page.tsx
-                      # RoutingFlow — cột phải dashboard: topology định tuyến (ReactFlow) CLI → combo → provider
-  api/v1/               # router proxy: chat/completions (openai) + messages (anthropic)
-  api/combos/           # CRUD combo (fallback)
-  api/auth/             # login / logout / status
-  login/                # form đăng nhập
-lib/
-  db.ts                 # đường dẫn + openReadonly
-  sources.ts            # registry nguồn (live + claude jsonl + opencode sqlite), cache connection
-  claude.ts, opencode.ts # adapter ép dữ liệu ngoài về schema ZCode
-  queries.ts            # SQL gộp: sessions / turns / tools phân bổ / agents / parts
-  types.ts, format.ts
-  router/               # engine router/proxy port từ 9Router (rút gọn)
-    chat.ts             # pipeline: detect format -> dịch -> gọi upstream -> stream/JSON
-    combo.ts            # chiến lược fallback (thử model sau khi model trước lỗi)
-    combos-db.ts        # lưu combo trong data/router.sqlite
-    flow.ts             # buffer in-memory: request đang chạy + lịch sử định tuyến
-    model-catalog.ts    # danh mục model (model string dạng provider/model)
-    glm-credential.ts   # token GLM: key trong app, fallback DB 9Router
-    providers/          # registry (ollama + glm) + schema
-    translator/         # 6 translator: openai<->claude, openai<->ollama
-    executors/          # DefaultExecutor (generic OpenAI-compatible)
-    auth/               # JWT cookie + bcrypt + limiter
-proxy.ts                # Next 16 "proxy" (thay middleware): chặn dashboard, mở /api/v1/*
-windows-tray/           # tray icon Windows: tự start server khi bật máy, click mở trang
-start.sh                # chạy trực tiếp bằng Bun (systemd/desktop icon dùng)
-scripts/open-app.sh     # bật service + mở trình duyệt (icon desktop)
-tray/                   # AppIndicator icon thanh trên cùng (Ubuntu/GNOME) + icon
-.env                    # cấu hình máy (gitignore) — MACHINE_LABEL, *_DB_PATH…
+server/                  # backend Rust (axum + tokio + rusqlite bundled + rust-embed)
+  src/
+    main.rs              # router axum, static SPA fallback, khởi động tray
+    tray.rs              # tray icon + menu (KSNI/D-Bus)
+    db.rs                # thư mục data chuẩn từng OS + migrate data cũ
+    auth.rs              # JWT cookie + bcrypt + limiter
+    queries.rs           # SQL gộp: sessions / turns / tools / agents / parts
+    sources.rs           # registry nguồn (live + claude jsonl + opencode sqlite)
+    claude.rs, opencode.rs, context_window.rs   # adapter nguồn ngoài
+    provider_keys.rs, combos.rs                  # CRUD key + combo (data/router.sqlite)
+    quota/               # hạn mức ollama / commandcode / zcode / opencode
+    router/              # engine proxy (port từ 9Router)
+      chat.rs            # pipeline: detect format → dịch → gọi upstream → stream/JSON
+      translator/        # openai ↔ claude ↔ ollama (request + response, streaming)
+      executors.rs, flow.rs, model_catalog.rs, auth.rs
+  assets/icon.rgba       # icon 64×64 nhúng sẵn cho tray
+  frontend/dist/         # Vite build output được rust-embed nhúng vào binary
+
+frontend/                # Vite + React SPA (giữ nguyên component gốc)
+  src/_components/       # DashboardHeader, KpiCard, SessionCard, SessionDrawer, LiveTokens,
+                         # QuotaCards, RouterPanel, RoutingFlow, ComboManager, ProviderKeys…
+  src/lib/               # types + format + router/model-catalog (thuần TS, client-safe)
+  dist/                  # build output (copy vào server/frontend/dist khi build Rust)
+
+packaging/linux/         # .deb: usr/bin/zuv-server + desktop entry + icon + systemd unit
+scripts/
+  open-app.sh            # bật service + mở trình duyệt (icon desktop)
+  build-deb.sh           # build .deb từ binary release
+  capture-golden.sh      # chụp golden fixture (hợp đồng test)
+  compare-golden.sh      # so shape response với golden
+golden/                  # fixture JSON + schema SQL (P0)
+docs/rust-migration-plan.md
+.env                     # cấu hình máy (gitignore) — MACHINE_LABEL, *_DB_PATH…
 ```
 
 ## Lưu ý & bẫy
 
-- **Dev qua `127.0.0.1`**: `allowedDevOrigins` đã có trong `next.config.mjs` — thiếu là hydration chết lặng (HMR bị chặn).
-- **Không chạy `next build` khi dev server đang mở trên cùng host** (vỡ `.next`) — dừng `systemctl --user stop llm-usage-viewer` trước khi build nếu bản production đang chạy (Windows: Exit tray, build xong mở lại).
 - **Máy có proxy công ty**: `curl`/trình duyệt có thể đẩy cả localhost qua proxy → kiểm tra bằng `curl --noproxy '*' http://127.0.0.1:3111` (`scripts/open-app.sh` đã thêm `--noproxy '*'`).
+- **Đổi code frontend** → build lại `frontend/` rồi copy `dist` vào `server/frontend/dist` và build lại binary Rust, nếu không sẽ vẫn thấy bản cũ trong app.
+- **Đổi code Rust** → `cargo build --release --manifest-path server/Cargo.toml` rồi `sudo ./scripts/build-deb.sh` cài lại, hoặc `systemctl --user restart zcode-usage-viewer.service` nếu chạy từ source.
 - Nếu có DB nhưng bảng lạ (schema thay đổi): app báo "File không phải DB ZCode hợp lệ".
+- App chỉ **mở SQLite ở chế độ readonly** — không bao giờ ghi/xoá gì vào DB của ZCode.
 
-## Phase 2 (chưa làm)
+## Thêm nguồn dữ liệu mới
 
-`lib/sources.ts` là chỗ cắm adapter thêm nguồn — ví dụ đọc lịch sử **Claude Code** (`~/.claude/projects/*.jsonl`: chứa message + usage/token_field per message) — triển khai interface `listSources/findSource/openSource` tương tự rồi hiển thị thêm nguồn mới trên dashboard.
+`server/src/sources.rs` là chỗ cắm adapter thêm nguồn — registry nguồn (`list_sources` / `find_source` / `open_source`) đã có sẵn cho *live* (ZCode), *claude jsonl* và *opencode sqlite*. Thêm nguồn mới: viết adapter trả về cùng schema `Usage`, đăng ký vào registry → dashboard tự hiện.

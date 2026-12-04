@@ -7,7 +7,7 @@ URL="http://127.0.0.1:${PORT:-3111}"
 CURL=(curl --noproxy '*' -sf --max-time 1)
 
 if ! "${CURL[@]}" "$URL" >/dev/null 2>&1; then
-  systemctl --user start llm-usage-viewer.service >/dev/null 2>&1 || true
+  systemctl --user start zcode-usage-viewer.service >/dev/null 2>&1 || true
 fi
 
 for _ in $(seq 1 60); do

@@ -13,8 +13,8 @@ export default defineConfig({
     alias: [
       // giữ nguyên import `@/app/_components/...` của code gốc → src/_components
       { find: '@/app/_components', replacement: r('src/_components') },
-      // `@/lib/...` (types, format, router/model-catalog — thuần TS) → lib/ ở repo root
-      { find: '@/lib', replacement: r('../lib') },
+      // `@/lib/...` (types, format, router/model-catalog — thuần TS) → src/lib
+      { find: '@/lib', replacement: r('src/lib') },
       // mặc định `@` → ./src
       { find: '@', replacement: r('src') },
     ],
@@ -25,10 +25,6 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://127.0.0.1:3112',
-    },
-    fs: {
-      // cho phép dev server serve ../lib qua alias
-      allow: ['..'],
     },
   },
 });

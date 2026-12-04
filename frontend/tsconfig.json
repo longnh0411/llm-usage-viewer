@@ -13,7 +13,7 @@
     "jsx": "react-jsx",
     "paths": {
       "@/app/_components/*": ["./src/_components/*"],
-      "@/lib/*": ["../lib/*"],
+      "@/lib/*": ["./src/lib/*"],
       "@/*": ["./src/*"]
     },
     "types": ["vite/client"]
