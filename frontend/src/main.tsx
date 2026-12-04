@@ -4,6 +4,7 @@ import DashboardPage from './page';
 import SessionsPage from './sessions/page';
 import RouterPage from './router/page';
 import LoginPage from './login/page';
+import { isAuthenticated, toLogin } from './guard';
 import './styles.css';
 
 /* SPA routing theo pathname — Rust server fallback mọi path lạ về index.html này */
@@ -20,3 +21,8 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
+
+/* Chưa đăng nhập mà không ở /login → sang trang login (thay proxy.ts của Next.js). */
+void isAuthenticated().then((ok) => {
+  if (!ok && window.location.pathname !== '/login') toLogin();
+});

@@ -33,14 +33,15 @@ export default function SessionsPage() {
       .then((r) => r.json())
       .then((d: SourcesResp) => {
         setSourcesLoading(false);
-        setSources(d.sources);
+        setSources(d.sources ?? []);
         let saved: string | null = null;
         try {
           saved = window.localStorage.getItem(SOURCE_STORAGE_KEY);
         } catch {
           /* bỏ qua khi localStorage bị chặn */
         }
-        const preferred = d.sources.find((s) => s.id === saved) ?? d.sources[0];
+        const list = d.sources ?? [];
+        const preferred = list.find((s) => s.id === saved) ?? list[0];
         setSource(preferred?.id ?? '');
       })
       .catch(() => setSourcesLoading(false));
