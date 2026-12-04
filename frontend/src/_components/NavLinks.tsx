@@ -1,12 +1,11 @@
 'use client';
 
 import { usePathname } from '@/nav';
-import { FolderClock, LayoutDashboard, Route } from 'lucide-react';
+import { FolderClock, LayoutDashboard } from 'lucide-react';
 
 const LINKS = [
   { href: '/', label: 'Thống kê', icon: LayoutDashboard },
   { href: '/sessions', label: 'Phiên', icon: FolderClock },
-  { href: '/router', label: 'Router', icon: Route },
 ];
 
 /** Link điều hướng giữa các trang — trang hiện tại được tô đậm. */

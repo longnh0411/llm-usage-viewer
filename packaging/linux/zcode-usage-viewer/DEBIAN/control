@@ -4,6 +4,6 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: LongNH94 <longnh94@fpt.com>
-Depends: libdbus-1-3
-Description: Backend Rust của zcode-usage-viewer (server + frontend Vite SPA embed trong binary)
- Tray icon + menu (Mở dashboard / Thoát), chạy trên 127.0.0.1:3111.
+Depends: libdbus-1-3, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-xkb1, libfontconfig1, libfreetype6
+Description: Ứng dụng desktop theo dõi token ZCode / Claude Code / OpenCode
+ Đọc DB cục bộ và hiển thị thống kê, phiên, quota, provider keys trong cửa sổ GPUI.

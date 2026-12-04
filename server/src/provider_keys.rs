@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-pub const KEY_NAMES: [&str; 4] = ["ollama", "zcode", "commandcode", "glm"];
+pub const KEY_NAMES: [&str; 3] = ["ollama", "zcode", "commandcode"];
 
 fn keys_file() -> PathBuf {
     crate::db::data_dir().join("provider-keys.json")

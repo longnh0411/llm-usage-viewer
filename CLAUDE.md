@@ -28,47 +28,43 @@ the workspace root). From here, just read the KB files by path as above.
 If you changed code here, keep the KB current with `/kb-update`.
 <!-- KB-POINTER:END -->
 
-## Build & restart
+## Build & chạy
 
-**Sau MỖI lần sửa code xong, luôn build rồi restart** — không dừng ở mức "đã sửa xong".
-Người dùng chỉ cần **F5** tại `http://127.0.0.1:3111` là thấy kết quả.
+**Sau MỖI lần sửa code xong, luôn build lại và chạy thử** — không dừng ở mức "đã sửa xong".
 
-App là **binary Rust duy nhất** (frontend Vite SPA nhúng sẵn). Không còn Bun/Next.js.
+App là **một binary Rust desktop dùng GPUI + GPUI Kit**. Không còn Bun/Next.js,
+không còn HTTP server, không còn web build: UI đọc thẳng DB cục bộ.
 
-### Sửa frontend
-
-```bash
-cd frontend && bun install && bun run build
-rm -rf ../server/frontend/dist && cp -r dist ../server/frontend/dist   # rust-embed đọc lúc compile
-```
-
-### Sửa backend Rust
+### Build
 
 ```bash
 cargo build --release --manifest-path server/Cargo.toml
 ```
 
-### Restart
+### Chạy / restart
 
 ```bash
-sudo ./scripts/build-deb.sh                          # build .deb + cài lại
-systemctl --user restart zcode-usage-viewer.service  # nếu đang chạy binary trong /usr/bin
+# dừng bản đang chạy (nếu có) rồi mở lại
+pkill -x zuv-server 2>/dev/null || true
+./server/target/release/zuv-server
 ```
 
-Sau đó kiểm tra: `systemctl --user is-active zcode-usage-viewer.service`.
+Khi cài qua .deb, mở app từ menu ứng dụng (desktop entry `zcode-usage-viewer`).
 
-Không tự bật `bun run dev` hay server khác — service systemd (`zcode-usage-viewer.service` → `/usr/bin/zuv-server`, cổng 3111) là môi trường chạy chính.
-
-### Sau khi restart, verify bằng cách gọi thật
+### Build lại gói .deb
 
 ```bash
-jar=$(mktemp)
-curl -s -c $jar -X POST -H "Content-Type: application/json" \
-  --data-binary '{"password":"123456"}' http://127.0.0.1:3111/api/auth/login -o /dev/null -w "login %{http_code}\n"
-curl -s -b $jar -o /dev/null -w "%{http_code} %{time_total}s\n" \
-  "http://127.0.0.1:3111/api/daily?source=claude-live&window=today"
+sudo ./scripts/build-deb.sh   # đóng gói + cài lại /usr/bin/zuv-server
 ```
 
-Xem cả **status** lẫn **số liệu** — 200 với số liệu đúng, không chỉ 200 rỗng.
+Không tự bật server HTTP hay `bun run dev` — app giờ là cửa sổ desktop native.
 
-Máy có proxy công ty → thêm `--noproxy '*'` cho curl, nếu không localhost bị đẩy qua proxy.
+### Kiểm tra nhanh
+
+```bash
+timeout 5 ./server/target/release/zuv-server; echo "exit=$?"
+# exit=124 nghĩa là app mở cửa sổ và chạy ổn (bị timeout dừng), không crash.
+
+# kiểm tra data/quota không cần cửa sổ
+./server/target/release/zuv-server --selftest
+```

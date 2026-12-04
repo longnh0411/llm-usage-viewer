@@ -9,7 +9,8 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true
 fi
 
-# Cho user tự enable service (tray + server chạy cùng tiến trình).
-systemctl --user daemon-reload 2>/dev/null || true
+# Dọn service systemd cũ (bản trước chạy HTTP server) nếu còn.
+systemctl --user stop zcode-usage-viewer.service 2>/dev/null || true
+systemctl --user disable zcode-usage-viewer.service 2>/dev/null || true
 
 exit 0

@@ -14,7 +14,6 @@ import { ProviderKeys } from '@/app/_components/ProviderKeys';
 import { DashboardSkeleton } from '@/app/_components/DashboardSkeleton';
 import { DashboardHeader } from '@/app/_components/DashboardHeader';
 import { KpiCard } from '@/app/_components/KpiCard';
-import { RoutingFlow } from '@/app/_components/RoutingFlow';
 import type { DailyTotals } from '@/app/_components/DailyChart';
 
 interface SourcesResp {
@@ -93,7 +92,7 @@ export default function DashboardPage() {
 
       <ProviderKeys open={keysOpen} onClose={() => setKeysOpen(false)} />
 
-      <div className="w-full flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6 lg:flex-row lg:items-start lg:gap-6">
+      <div className="w-full flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-4 lg:px-8 pt-4 lg:pt-6 pb-6">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           {/* ===================== HẠN MỨC PROVIDER ===================== */}
           <div className="glass-strong glass-hover rounded-2xl p-4 shadow-2xl">
@@ -195,11 +194,6 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-
-        {/* ===================== LUỒNG GỌI API ===================== */}
-        <aside className="w-full shrink-0 lg:w-[440px] lg:sticky lg:top-0">
-          <RoutingFlow />
-        </aside>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ use serde::Serialize;
 
 /* ---------- danh sách session ---------- */
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionRow {
     pub id: String,
@@ -38,7 +38,7 @@ pub struct SessionRow {
 
 /* ---------- token theo ngày ---------- */
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DailyRow {
     pub date: String,
@@ -55,7 +55,7 @@ pub struct DailyRow {
 
 /* ---------- chi tiết 1 session ---------- */
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     pub req_count: i64,
@@ -67,7 +67,7 @@ pub struct Usage {
     pub tool_calls: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct TurnRow {
     pub turn_id: String,
@@ -82,7 +82,7 @@ pub struct TurnRow {
     pub tool_calls: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelRow {
     pub model_id: String,
@@ -95,7 +95,7 @@ pub struct ModelRow {
     pub cache_write: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRow {
     pub name: String,
@@ -110,7 +110,7 @@ pub struct ToolRow {
     pub reasoning: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentRow {
     pub id: String,
@@ -128,7 +128,7 @@ pub struct AgentRow {
     pub tool_calls: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct NoToolTokens {
     pub fresh_in: i64,
@@ -137,7 +137,7 @@ pub struct NoToolTokens {
     pub reasoning: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionDetail {
     pub id: String,
@@ -160,7 +160,7 @@ pub struct SessionDetail {
 /* ---------- feed realtime (chỉ nguồn live) ---------- */
 
 /// 1 ô 1 giây cho chart token/s 60 giây gần nhất
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveBucket {
     /// giây epoch (second, floor của ms)
@@ -172,7 +172,7 @@ pub struct LiveBucket {
     pub req: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveLatest {
     pub model_id: Option<String>,
@@ -184,7 +184,7 @@ pub struct LiveLatest {
     pub out_tokens: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveFeed {
     pub live: bool,
@@ -199,7 +199,7 @@ pub struct LiveFeed {
 
 /* ---------- context (transcript) của phiên — chỉ nguồn live ---------- */
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ContextPart {
     Text { text: String },
@@ -214,7 +214,7 @@ pub enum ContextPart {
     System { text: String },
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ContextMessage {
     pub id: String,
@@ -228,7 +228,7 @@ pub struct ContextMessage {
     pub parts: Vec<ContextPart>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionContext {
     pub available: bool,
@@ -244,7 +244,7 @@ pub struct SessionContext {
 }
 
 /// context dùng hiện tại của phiên so với context window (ước lượng limit theo model)
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ContextWindowInfo {
     /// input_tokens của request hoàn tất MỚI NHẤT
@@ -265,7 +265,7 @@ mod tests {
     fn shape_khop_golden() {
         let row = SessionRow {
             id: "s".into(),
-            title: "t".into(),
+            title: Some("t".into()),
             parent_id: None,
             directory: None,
             created: 0,

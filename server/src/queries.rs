@@ -58,7 +58,7 @@ pub struct ListSessionsOpts {
     pub include_sub: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct ListSessionsResult {
     pub sessions: Vec<SessionRow>,
     /// Số dòng bị ẩn vì hoàn toàn không có dữ liệu (0 request, 0 tool call, 0 agent)
