@@ -31,7 +31,8 @@ pub struct SourceInfo {
     pub is_self: bool,
 }
 
-/// Liệt kê nguồn của máy: Claude Code (jsonl) + OpenCode (sqlite).
+/// Liệt kê nguồn của máy: Claude Code (jsonl) + OpenCode (sqlite), cộng các
+/// snapshot usage của máy khác trong `ZUV_SYNC_DIR` (nếu có).
 pub fn list_sources() -> Vec<SourceInfo> {
     let mut out = Vec::new();
     if let Some(s) = crate::claude::claude_source_info() {
@@ -40,6 +41,7 @@ pub fn list_sources() -> Vec<SourceInfo> {
     if let Some(s) = crate::opencode::opencode_source_info() {
         out.push(s);
     }
+    out.extend(crate::sync::list_snapshots());
     out
 }
 
@@ -47,8 +49,9 @@ pub fn find_source(id: &str) -> Option<SourceInfo> {
     list_sources().into_iter().find(|s| s.id == id)
 }
 
-fn pool() -> &'static Mutex<HashMap<String, Arc<Mutex<rusqlite::Connection>>>> {
-    static POOL: OnceLock<Mutex<HashMap<String, Arc<Mutex<rusqlite::Connection>>>>> = OnceLock::new();
+fn pool() -> &'static Mutex<HashMap<String, (f64, Arc<Mutex<rusqlite::Connection>>)>> {
+    static POOL: OnceLock<Mutex<HashMap<String, (f64, Arc<Mutex<rusqlite::Connection>>)>>> =
+        OnceLock::new();
     POOL.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -74,8 +77,16 @@ pub fn open_source(id: &str) -> Result<Arc<Mutex<rusqlite::Connection>>, String>
     }
 
     let cached = pool().lock().unwrap().get(id).cloned();
-    if let Some(c) = cached {
-        return Ok(c);
+    if let Some((mtime, c)) = cached {
+        // Snapshot trong thư mục sync bị máy kia ghi đè → mtime đổi → mở lại.
+        let src = find_source(id);
+        if let Some(src) = src {
+            if (mtime - src.mtime_ms).abs() < 0.5 {
+                return Ok(c);
+            }
+        } else {
+            return Ok(c);
+        }
     }
 
     let src = find_source(id).ok_or_else(|| format!("Không tìm thấy nguồn dữ liệu: {id}"))?;
@@ -89,6 +100,9 @@ pub fn open_source(id: &str) -> Result<Arc<Mutex<rusqlite::Connection>>, String>
         return Err(format!("File không phải DB ZCode hợp lệ: {}", src.file.display()));
     }
     let arc = Arc::new(Mutex::new(conn));
-    pool().lock().unwrap().insert(id.to_string(), arc.clone());
+    pool()
+        .lock()
+        .unwrap()
+        .insert(id.to_string(), (src.mtime_ms, arc.clone()));
     Ok(arc)
 }

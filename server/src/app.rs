@@ -469,6 +469,8 @@ pub struct AppRoot {
     key_msg: Option<String>,
 
     _quota_tick: Option<Task<()>>,
+    /// Xuất snapshot usage định kỳ khi có `ZUV_SYNC_DIR`.
+    _sync_tick: Option<Task<()>>,
 }
 
 impl AppRoot {
@@ -519,12 +521,14 @@ impl AppRoot {
             keys_configured: [false; 3],
             key_msg: None,
             _quota_tick: None,
+            _sync_tick: None,
         };
         root.refresh_key_status();
         root.load_daily(cx);
         root.load_quota(cx);
         root.load_sessions(cx);
         root.start_quota_tick(cx);
+        root.start_sync_tick(cx);
         root
     }
 
@@ -551,6 +555,26 @@ impl AppRoot {
                     break;
                 }
             }
+        }));
+    }
+
+    /// Xuất snapshot usage định kỳ để Syncthing/OneDrive đẩy sang máy khác.
+    /// Chỉ chạy khi đã cấu hình `ZUV_SYNC_DIR`; fingerprint đổi mới ghi file.
+    fn start_sync_tick(&mut self, cx: &mut Context<Self>) {
+        let Some(dir) = crate::sync::sync_dir() else {
+            return;
+        };
+        self._sync_tick = Some(cx.spawn(async move |_this, cx| loop {
+            let dir = dir.clone();
+            cx.background_spawn(async move {
+                if let Err(e) = crate::sync::export_usage(&dir, false) {
+                    eprintln!("[zuv] export usage lỗi: {e}");
+                }
+            })
+            .await;
+            cx.background_executor()
+                .timer(Duration::from_secs(15 * 60))
+                .await;
         }));
     }
 
@@ -931,6 +955,14 @@ impl Render for AppRoot {
             .label("Làm mới")
             .small()
             .on_click(cx.listener(|this, _, _, cx| {
+                // Nạp lại danh sách nguồn: snapshot máy khác vừa sync xong sẽ
+                // xuất hiện mà không cần khởi động lại app.
+                this.sources = sources::list_sources();
+                if let Some(active) = &this.active_source {
+                    if !this.sources.iter().any(|s| &s.id == active) {
+                        this.active_source = None;
+                    }
+                }
                 this.load_daily(cx);
                 this.load_sessions(cx);
                 this.load_quota(cx);

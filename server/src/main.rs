@@ -13,6 +13,7 @@ mod provider_keys;
 mod queries;
 mod quota;
 mod sources;
+mod sync;
 mod types;
 
 /// Gắn vào console của tiến trình cha (nếu chạy từ terminal) để `println!`
@@ -82,5 +83,32 @@ fn main() {
         app::selftest();
         return;
     }
+
+    // `--export-usage [DIR]` — xuất snapshot usage để đồng bộ giữa các máy,
+    // không mở cửa sổ. Không truyền DIR thì dùng `ZUV_SYNC_DIR` / ~/Sync/zuv-usage.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = args.iter().position(|a| a == "--export-usage") {
+        let dir = args
+            .get(pos + 1)
+            .filter(|a| !a.starts_with("--"))
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(sync::default_export_dir);
+        match sync::export_usage(&dir, true) {
+            Ok(files) if files.is_empty() => {
+                println!("Không có nguồn dữ liệu để xuất.");
+            }
+            Ok(files) => {
+                for f in files {
+                    println!("đã xuất: {}", f.display());
+                }
+            }
+            Err(e) => {
+                eprintln!("[zuv] export usage lỗi: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
     app::run();
 }

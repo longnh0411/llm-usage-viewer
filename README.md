@@ -92,6 +92,63 @@ Chọn nguồn **OpenCode (SQLite)** trong header — đọc DB tại `~/.local/
 - DB ở chỗ khác: đặt env `OPENCODE_DB_PATH`.
 - Hạn mức free (card OpenCode) là **ước tính**: OpenCode không trả quota free qua API key (IP-bucketed + secret `ZEN_LIMITS`), nên panel đếm message assistant model free trong DB theo ngày UTC. Đổi cap bằng `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200).
 
+## Đồng bộ usage giữa nhiều máy
+
+Mỗi máy tự xuất một **snapshot usage** nhỏ rồi đặt vào thư mục chung (Syncthing,
+OneDrive, Google Drive…). Viewer quét thư mục đó và mở snapshot như nguồn phụ —
+chart và bảng phiên tự cộng thêm, không cần server trung tâm.
+
+```bash
+# xuất snapshot (không mở cửa sổ). Không truyền DIR thì dùng ZUV_SYNC_DIR
+# hoặc ~/Sync/zuv-usage
+zuv-server --export-usage "$HOME/Sync/zuv-usage"
+```
+
+- Snapshot gồm **chỉ** `session` / `model_usage` / `tool_usage` + `meta`
+  (`machine`, `tool`, `exported_at`) — **không** transcript, prompt, code hay API key.
+- Tên file: `usage-<machine>-<claude|opencode>.db`. Mỗi máy chỉ ghi file của
+  chính nó nên sync không bao giờ conflict.
+- Đặt env `ZUV_SYNC_DIR` trỏ tới thư mục chung: viewer tự quét file của **máy
+  khác** (bỏ file của chính máy này để không đếm đôi), thêm nút nguồn
+  `<machine> · Claude Code` / `<machine> · OpenCode`, và tự export mỗi 15 phút
+  khi dữ liệu local đổi (fingerprint mtime).
+- Máy kia chưa có app? Chỉ cần chép snapshot vào thư mục chung là đủ; nút
+  **Làm mới** sẽ nạp lại danh sách nguồn.
+- Context/transcript của máy khác để trống (chỉ máy sở hữu dữ liệu gốc mới có).
+- Ngày/giờ tính theo epoch ms và múi giờ máy đang xem; nếu 2 máy khác TZ thì
+  số liệu theo ngày sẽ lệch — đặt cùng TZ nếu cần khớp tuyệt đối.
+- Chưa tự dedupe theo message id: nếu bạn copy cùng một phiên sang cả 2 máy
+  thì phiên đó sẽ xuất hiện ở cả hai nguồn (chọn 1 nguồn ở header để xem riêng).
+
+### Lịch export tự động
+
+Windows (Task Scheduler, mỗi 15 phút):
+
+```powershell
+schtasks /Create /SC MINUTE /MO 15 /TN "zuv-export-usage" /TR "\"%LOCALAPPDATA%\Programs\zcode-usage-viewer\zuv-server.exe\" --export-usage \"%USERPROFILE%\Sync\zuv-usage\""
+```
+
+Linux (systemd user timer):
+
+```ini
+# ~/.config/systemd/user/zuv-export.service
+[Service]
+Type=oneshot
+Environment=ZUV_SYNC_DIR=%h/Sync/zuv-usage
+ExecStart=%h/.local/bin/zuv-server --export-usage
+```
+
+```ini
+# ~/.config/systemd/user/zuv-export.timer
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+[Install]
+WantedBy=timers.target
+```
+
+Bật: `systemctl --user enable --now zuv-export.timer`.
+
 ## Cấu trúc
 
 ```
@@ -101,7 +158,8 @@ server/                  # ứng dụng desktop Rust (GPUI + GPUI Kit + rusqlite
     app.rs               # toàn bộ UI GPUI: dashboard, sessions, chi tiết, provider keys
     db.rs                # thư mục data chuẩn từng OS + migrate data cũ
     queries.rs           # SQL gộp: sessions / turns / tools / agents / parts
-    sources.rs           # registry nguồn (claude jsonl + opencode sqlite)
+    sources.rs           # registry nguồn (claude jsonl + opencode sqlite + snapshot máy khác)
+    sync.rs              # export/đọc snapshot usage để đồng bộ nhiều máy
     claude.rs, opencode.rs, context_window.rs   # adapter nguồn ngoài
     provider_keys.rs     # CRUD API key provider (data/provider-keys.json)
     quota/               # hạn mức ollama / commandcode / zcode / opencode
