@@ -468,60 +468,65 @@ fn build_opencode_db(file: &Path) -> Result<rusqlite::Connection, String> {
     db.execute_batch(OPENCODE_TABLE_DDL).map_err(sqlerr)?;
     let tx = db.unchecked_transaction().map_err(sqlerr)?;
 
-    // session
-    {
-        let mut st = src
-            .prepare(
-                "SELECT id, parent_id, directory, title, time_created, time_updated, time_archived
-                 FROM session",
-            )
-            .map_err(sqlerr)?;
-        let rows = st
-            .query_map([], |r| {
-                Ok((rstr(r, 0), rstr(r, 1), rstr(r, 2), rstr(r, 3), ri(r, 4), ri(r, 5), ro(r, 6)))
-            })
-            .map_err(sqlerr)?;
-        for row in rows {
-            let (id, parent_id, directory, title, created, updated, archived) =
-                row.map_err(sqlerr)?;
-            let session_id = id.unwrap_or_default();
-            let task_type = if parent_id
-                .as_deref()
-                .map_or(false, |p| p != session_id)
-            {
-                "subagent_child"
-            } else {
-                "interactive"
-            };
-            tx.execute(
-                "INSERT OR REPLACE INTO session (id, parent_id, directory, title, time_created, time_updated, time_archived, task_type)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                params![
-                    session_id.as_str(),
-                    parent_id.as_deref(),
-                    directory.as_deref(),
-                    title.as_deref(),
-                    created,
-                    updated,
-                    archived,
-                    task_type
-                ],
-            )
-            .map_err(sqlerr)?;
-        }
-    }
-
+    // Phải dò v2 TRƯỚC khi query bảng v1: DB OpenCode 2 không còn bảng `session`.
+    let use_v2 = has_v2(&src);
     let mut session_parent: HashMap<String, Option<String>> = HashMap::new();
-    {
-        let mut st = src
-            .prepare("SELECT id, parent_id FROM session")
-            .map_err(sqlerr)?;
-        let rows = st
-            .query_map([], |r| Ok((rstr(r, 0), rstr(r, 1))))
-            .map_err(sqlerr)?;
-        for row in rows {
-            let (id, parent_id) = row.map_err(sqlerr)?;
-            session_parent.insert(id.unwrap_or_default(), parent_id);
+
+    if !use_v2 {
+        // session (v1)
+        {
+            let mut st = src
+                .prepare(
+                    "SELECT id, parent_id, directory, title, time_created, time_updated, time_archived
+                     FROM session",
+                )
+                .map_err(sqlerr)?;
+            let rows = st
+                .query_map([], |r| {
+                    Ok((rstr(r, 0), rstr(r, 1), rstr(r, 2), rstr(r, 3), ri(r, 4), ri(r, 5), ro(r, 6)))
+                })
+                .map_err(sqlerr)?;
+            for row in rows {
+                let (id, parent_id, directory, title, created, updated, archived) =
+                    row.map_err(sqlerr)?;
+                let session_id = id.unwrap_or_default();
+                let task_type = if parent_id
+                    .as_deref()
+                    .map_or(false, |p| p != session_id)
+                {
+                    "subagent_child"
+                } else {
+                    "interactive"
+                };
+                tx.execute(
+                    "INSERT OR REPLACE INTO session (id, parent_id, directory, title, time_created, time_updated, time_archived, task_type)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        session_id.as_str(),
+                        parent_id.as_deref(),
+                        directory.as_deref(),
+                        title.as_deref(),
+                        created,
+                        updated,
+                        archived,
+                        task_type
+                    ],
+                )
+                .map_err(sqlerr)?;
+            }
+        }
+
+        {
+            let mut st = src
+                .prepare("SELECT id, parent_id FROM session")
+                .map_err(sqlerr)?;
+            let rows = st
+                .query_map([], |r| Ok((rstr(r, 0), rstr(r, 1))))
+                .map_err(sqlerr)?;
+            for row in rows {
+                let (id, parent_id) = row.map_err(sqlerr)?;
+                session_parent.insert(id.unwrap_or_default(), parent_id);
+            }
         }
     }
 
@@ -534,7 +539,6 @@ fn build_opencode_db(file: &Path) -> Result<rusqlite::Connection, String> {
     let mut first_part_by_message: HashMap<String, i64> = HashMap::new();
 
     // OpenCode 2 (v2 runtime) đọc bảng mới; chỉ fallback về bảng v1 khi DB chưa có v2.
-    let use_v2 = has_v2(&src);
     if use_v2 {
         ingest_v2(
             &src,

@@ -1,0 +1,5 @@
+[build]
+# Build ra .output/ thay vì server/target/ để gọn repo.
+target-dir = ".output"
+# Giới hạn ~50% CPU (8/16 core) khi build.
+jobs = 8

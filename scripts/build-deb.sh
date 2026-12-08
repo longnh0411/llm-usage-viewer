@@ -6,7 +6,9 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="$repo/packaging/linux/zcode-usage-viewer"
-bin="$repo/server/target/release/zuv-server"
+bin="$repo/.output/release/zuv-server"
+# Tương thích build cũ (trước khi target-dir chuyển sang .output/).
+[[ -f "$bin" ]] || bin="$repo/server/target/release/zuv-server"
 out="$repo/zcode-usage-viewer_0.1.0_amd64.deb"
 
 [[ -f "$bin" ]] || { echo "Chưa có binary release: $bin (chạy: cargo build --release --manifest-path server/Cargo.toml)"; exit 1; }

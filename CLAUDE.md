@@ -41,20 +41,29 @@ không còn HTTP server, không còn web build: UI đọc thẳng DB cục bộ.
 cargo build --release --manifest-path server/Cargo.toml
 ```
 
+Build ghi vào `.output/` (khai báo trong `.cargo/config.toml`, giới hạn 8 job ~50% CPU).
+Trên Windows cần toolchain GNU (`stable-x86_64-pc-windows-gnu` + MinGW) và đặt
+`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` để GPUI biên dịch shader lúc chạy
+(không cần Windows SDK/fxc).
+
 ### Chạy / restart
 
 ```bash
 # dừng bản đang chạy (nếu có) rồi mở lại
 pkill -x zuv-server 2>/dev/null || true
-./server/target/release/zuv-server
+./.output/release/zuv-server
 ```
 
 Khi cài qua .deb, mở app từ menu ứng dụng (desktop entry `zcode-usage-viewer`).
+Trên Windows: `.\scripts\install-windows.ps1` (cài nhanh) hoặc build installer
+`.\scripts\build-windows-installer.ps1` → `zcode-usage-viewer_<ver>_x64_setup.exe`
+(cần Inno Setup 6: `winget install JRSoftware.InnoSetup`).
 
-### Build lại gói .deb
+### Build lại gói cài đặt
 
 ```bash
-sudo ./scripts/build-deb.sh   # đóng gói + cài lại /usr/bin/zuv-server
+sudo ./scripts/build-deb.sh              # Linux → .deb
+.\scripts\build-windows-installer.ps1    # Windows → *_x64_setup.exe
 ```
 
 Không tự bật server HTTP hay `bun run dev` — app giờ là cửa sổ desktop native.
@@ -62,9 +71,9 @@ Không tự bật server HTTP hay `bun run dev` — app giờ là cửa sổ des
 ### Kiểm tra nhanh
 
 ```bash
-timeout 5 ./server/target/release/zuv-server; echo "exit=$?"
+timeout 5 ./.output/release/zuv-server; echo "exit=$?"
 # exit=124 nghĩa là app mở cửa sổ và chạy ổn (bị timeout dừng), không crash.
 
 # kiểm tra data/quota không cần cửa sổ
-./server/target/release/zuv-server --selftest
+./.output/release/zuv-server --selftest
 ```
