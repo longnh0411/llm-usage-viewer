@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=zcode-usage-viewer
-Comment=Theo dõi token Claude Code / Codex / Gemini
+Name=ZCode Usage Viewer
+Comment=Theo dõi token Claude Code / OpenCode
 Exec=/usr/bin/zuv-server
 Icon=zcode-usage-viewer
 Terminal=false
 Categories=Utility;Development;
 StartupNotify=false
+StartupWMClass=zcode-usage-viewer

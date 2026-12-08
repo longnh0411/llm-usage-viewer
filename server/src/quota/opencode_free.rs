@@ -96,20 +96,44 @@ struct UsageRow {
 fn read_today_usage(file: &Path, start_ms: i64, end_ms: i64) -> Result<Vec<(String, UsageRow)>, String> {
     let db = rusqlite::Connection::open_with_flags(file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|e| e.to_string())?;
-    let mut stmt = db
-        .prepare(
-            "SELECT json_extract(data, '$.modelID') AS model,
-                    json_extract(data, '$.providerID') AS provider,
-                    COUNT(*) AS requests,
-                    SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)) AS input,
-                    SUM(COALESCE(json_extract(data, '$.tokens.output'), 0)) AS output
-               FROM message
-              WHERE json_extract(data, '$.role') = 'assistant'
-                AND time_created >= ?1 AND time_created < ?2
-                AND json_extract(data, '$.modelID') IS NOT NULL
-              GROUP BY model, provider",
+    // OpenCode 2 (runtime v2) ghi vào session_message; bảng message chỉ là v1 cũ.
+    let has_v2 = db
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master
+              WHERE type='table' AND name='session_message'",
+            [],
+            |r| r.get::<_, i64>(0),
         )
-        .map_err(|e| e.to_string())?;
+        .unwrap_or(0)
+        > 0
+        && db
+            .query_row("SELECT COUNT(*) FROM session_message", [], |r| r.get::<_, i64>(0))
+            .unwrap_or(0)
+            > 0;
+    let sql = if has_v2 {
+        "SELECT json_extract(data, '$.model.id') AS model,
+                json_extract(data, '$.model.providerID') AS provider,
+                COUNT(*) AS requests,
+                SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)) AS input,
+                SUM(COALESCE(json_extract(data, '$.tokens.output'), 0)) AS output
+           FROM session_message
+          WHERE type = 'assistant'
+            AND time_created >= ?1 AND time_created < ?2
+            AND json_extract(data, '$.model.id') IS NOT NULL
+          GROUP BY model, provider"
+    } else {
+        "SELECT json_extract(data, '$.modelID') AS model,
+                json_extract(data, '$.providerID') AS provider,
+                COUNT(*) AS requests,
+                SUM(COALESCE(json_extract(data, '$.tokens.input'), 0)) AS input,
+                SUM(COALESCE(json_extract(data, '$.tokens.output'), 0)) AS output
+           FROM message
+          WHERE json_extract(data, '$.role') = 'assistant'
+            AND time_created >= ?1 AND time_created < ?2
+            AND json_extract(data, '$.modelID') IS NOT NULL
+          GROUP BY model, provider"
+    };
+    let mut stmt = db.prepare(sql).map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map(rusqlite::params![start_ms, end_ms], |row| {
             Ok((

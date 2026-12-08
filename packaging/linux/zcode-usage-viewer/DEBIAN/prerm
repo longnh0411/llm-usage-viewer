@@ -1,7 +1,18 @@
 #!/bin/sh
 set -e
 
-systemctl --user stop zcode-usage-viewer.service 2>/dev/null || true
-systemctl --user disable zcode-usage-viewer.service 2>/dev/null || true
+# Dừng service systemd cũ (bản HTTP server) của user đã cài, không phải root:
+# postinst/prerm chạy bằng sudo nên `systemctl --user` trần sẽ trỏ vào root.
+u="${SUDO_USER:-$(id -un)}"
+if [ "$u" != root ]; then
+  uid=$(id -u "$u")
+  runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
+    systemctl --user stop zcode-usage-viewer.service 2>/dev/null || true
+  runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
+    systemctl --user disable zcode-usage-viewer.service 2>/dev/null || true
+  runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
+    systemctl --user daemon-reload 2>/dev/null || true
+fi
+rm -f "/home/$u/.config/systemd/user/default.target.wants/zcode-usage-viewer.service" 2>/dev/null || true
 
 exit 0

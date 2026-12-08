@@ -65,9 +65,10 @@ Chọn nguồn **Claude Code (jsonl)** trong header — đọc trực tiếp tra
 
 Chọn nguồn **OpenCode (SQLite)** trong header — đọc DB tại `~/.local/share/opencode/opencode.db`:
 
-- OpenCode CLI, extension VS Code và app desktop trên cùng máy dùng **chung một DB** này (extension VS Code thực chất chỉ mở CLI trong terminal).
-- Đọc bảng `session`/`message`/`part` của OpenCode rồi **ép về schema ZCode trong bộ nhớ** (`session`/`model_usage`/`tool_usage` + `message`/`part`) → mọi SQL/UI/chi tiết phiên, transcript và feed realtime dùng lại không đổi.
-- Token lấy từ `message.data.tokens`; `input` của OpenCode là token mới (cache tách riêng) nên adapter cộng `cache.read`/`cache.write` để giữ công thức "fresh = input − cache đọc".
+- OpenCode CLI, extension VS Code, app desktop và **OpenCode 2** (runtime `opencode2` do Orca quản lý) trên cùng máy dùng **chung một DB** này (extension VS Code thực chất chỉ mở CLI trong terminal). Chúng chỉ là các phiên bản/runtime khác nhau của **cùng một dịch vụ OpenCode**, không phải provider riêng.
+- **OpenCode 1 vs OpenCode 2 — 2 bộ bảng trong cùng file DB:** v1 ghi `session`/`message`/`part`; v2 ghi `session_v2`/`session_message`/`session_part`. Khi DB có dữ liệu v2, adapter đọc **v2** (v2 đã migrate toàn bộ phiên v1); nếu chưa có mới fallback về v1. Trước đây chỉ đọc v1 nên sau khi chuyển sang OpenCode 2 sẽ **không thấy usage mới**.
+- Đọc bảng của OpenCode rồi **ép về schema ZCode trong bộ nhớ** (`session`/`model_usage`/`tool_usage` + `message`/`part`) → mọi SQL/UI/chi tiết phiên, transcript và feed realtime dùng lại không đổi.
+- Token lấy từ `data.tokens` (v1) / `data.tokens` trong `session_message` (v2); `input` của OpenCode là token mới (cache tách riêng) nên adapter cộng `cache.read`/`cache.write` để giữ công thức "fresh = input − cache đọc".
 - Cache theo fingerprint (mtime+size của `opencode.db`, `-wal`, `-shm`) — OpenCode ghi WAL liên tục nên lần gọi sau tự rebuild khi dữ liệu đổi.
 - DB ở chỗ khác: đặt `OPENCODE_DB_PATH` trong `.env`.
 - Hạn mức free (card OpenCode) là **ước tính**: OpenCode không trả quota free qua API key (IP-bucketed + secret `ZEN_LIMITS`), nên panel đếm message assistant model free trong DB theo ngày UTC. Đổi cap bằng `OPENCODE_FREE_DAILY_LIMIT` (mặc định 200).

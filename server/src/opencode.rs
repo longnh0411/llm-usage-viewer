@@ -139,6 +139,328 @@ struct OcToolRow {
     output_bytes: i64,
 }
 
+/// OpenCode 2 (runtime v2) ghi hội thoại vào các bảng MỚI `session_v2` /
+/// `session_message` / `session_part` trong CÙNG file opencode.db. Các bảng
+/// `session` / `message` / `part` chỉ còn là dữ liệu v1 cũ (v2 đã migrate hết
+/// sang bảng mới). Nếu có dữ liệu v2 thì đọc v2, nếu không mới quay về v1.
+fn has_v2(src: &rusqlite::Connection) -> bool {
+    let exists: i64 = src
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master
+              WHERE type='table' AND name IN ('session_v2','session_message','session_part')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    if exists < 3 {
+        return false;
+    }
+    src.query_row("SELECT COUNT(*) FROM session_message", [], |r| {
+        r.get::<_, i64>(0)
+    })
+    .unwrap_or(0)
+        > 0
+}
+
+/// v2 lưu kết quả tool trong `state.content[]` (mảng text) thay vì `state.output`.
+fn v2_tool_output(state: Option<&Value>) -> String {
+    if let Some(out) = state.and_then(|s| s.get("output")).and_then(|v| v.as_str()) {
+        return out.to_string();
+    }
+    let mut buf = String::new();
+    if let Some(items) = state.and_then(|s| s.get("content")).and_then(|v| v.as_array()) {
+        for it in items {
+            if let Some(t) = it.get("text").and_then(|v| v.as_str()) {
+                if !buf.is_empty() {
+                    buf.push('\n');
+                }
+                buf.push_str(t);
+            }
+        }
+    }
+    buf
+}
+
+/// Ép schema v2 (session_v2/session_message/session_part) về schema ZCode in-memory.
+#[allow(clippy::too_many_arguments)]
+fn ingest_v2(
+    src: &rusqlite::Connection,
+    tx: &rusqlite::Transaction<'_>,
+    session_parent: &mut HashMap<String, Option<String>>,
+    usage_rows: &mut Vec<OcUsageRow>,
+    tool_rows: &mut Vec<OcToolRow>,
+    turn_by_message: &mut HashMap<String, Option<String>>,
+    tool_count_by_message: &mut HashMap<String, i64>,
+    first_part_by_message: &mut HashMap<String, i64>,
+) -> Result<(), String> {
+    // session_v2 → session
+    {
+        let mut st = src
+            .prepare(
+                "SELECT id, parent_id, directory, title, time_created, time_updated, time_archived
+                 FROM session_v2",
+            )
+            .map_err(sqlerr)?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((rstr(r, 0), rstr(r, 1), rstr(r, 2), rstr(r, 3), ri(r, 4), ri(r, 5), ro(r, 6)))
+            })
+            .map_err(sqlerr)?;
+        for row in rows {
+            let (id, parent_id, directory, title, created, updated, archived) =
+                row.map_err(sqlerr)?;
+            let session_id = id.unwrap_or_default();
+            let task_type = if parent_id
+                .as_deref()
+                .map_or(false, |p| p != session_id)
+            {
+                "subagent_child"
+            } else {
+                "interactive"
+            };
+            tx.execute(
+                "INSERT OR REPLACE INTO session (id, parent_id, directory, title, time_created, time_updated, time_archived, task_type)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    session_id.as_str(),
+                    parent_id.as_deref(),
+                    directory.as_deref(),
+                    title.as_deref(),
+                    created,
+                    updated,
+                    archived,
+                    task_type
+                ],
+            )
+            .map_err(sqlerr)?;
+            session_parent.insert(session_id, parent_id);
+        }
+    }
+
+    // session_message → message (+ model_usage cho assistant)
+    let mut last_user_by_session: HashMap<String, String> = HashMap::new();
+    {
+        let mut st = src
+            .prepare(
+                "SELECT id, session_id, type, seq, time_created, data
+                 FROM session_message ORDER BY session_id, seq, id",
+            )
+            .map_err(sqlerr)?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((
+                    rstr(r, 0),
+                    rstr(r, 1),
+                    rstr(r, 2),
+                    ri(r, 3),
+                    ri(r, 4),
+                    rstr(r, 5).unwrap_or_default(),
+                ))
+            })
+            .map_err(sqlerr)?;
+        for row in rows {
+            let (id, session_id, ty, seq, time_created, data_raw) = row.map_err(sqlerr)?;
+            let id = id.unwrap_or_default();
+            let session_id = session_id.unwrap_or_default();
+            let ty = ty.unwrap_or_default();
+            // compaction/idle/model-switched/synthetic/system là timeline event, không phải chat
+            let role = match ty.as_str() {
+                "user" => "user",
+                "assistant" => "assistant",
+                _ => continue,
+            };
+            let data: Value = serde_json::from_str(&data_raw).unwrap_or(Value::Null);
+            let time = data.get("time");
+            let created = match n(time.and_then(|t| t.get("created"))) {
+                0 => time_created,
+                c => c,
+            };
+            // v2: model nằm ở data.model {id, providerID}; v1 cũ ở data.modelID
+            let model_id = s(data.get("model").and_then(|m| m.get("id")))
+                .or_else(|| s(data.get("model").and_then(|m| m.get("modelID"))))
+                .or_else(|| s(data.get("modelID")));
+            let provider_id = s(data.get("model").and_then(|m| m.get("providerID")))
+                .or_else(|| s(data.get("providerID")));
+
+            // v2 không có parentID: turn = message user gần nhất cùng session
+            let turn_id = if role == "user" {
+                last_user_by_session.insert(session_id.clone(), id.clone());
+                id.clone()
+            } else {
+                last_user_by_session
+                    .get(&session_id)
+                    .cloned()
+                    .unwrap_or_else(|| id.clone())
+            };
+
+            let mut msg_obj = serde_json::Map::new();
+            msg_obj.insert("role".into(), json!(role));
+            msg_obj.insert("time".into(), json!({ "created": created }));
+            msg_obj.insert("modelId".into(), json!(model_id));
+            tx.execute(
+                "INSERT OR REPLACE INTO message (id, session_id, sequence, data) VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    id.as_str(),
+                    session_id.as_str(),
+                    seq,
+                    Value::Object(msg_obj).to_string()
+                ],
+            )
+            .map_err(sqlerr)?;
+            turn_by_message.insert(id.clone(), Some(turn_id.clone()));
+
+            if role != "assistant" {
+                continue;
+            }
+            let tokens = data.get("tokens");
+            let cache = tokens.and_then(|t| t.get("cache"));
+            let input = n(tokens.and_then(|t| t.get("input")));
+            let output = n(tokens.and_then(|t| t.get("output")));
+            let reasoning = n(tokens.and_then(|t| t.get("reasoning")));
+            let cache_read = n(cache.and_then(|c| c.get("read")));
+            let cache_write = n(cache.and_then(|c| c.get("write")));
+            let total = match n(tokens.and_then(|t| t.get("total"))) {
+                0 => input + output + reasoning + cache_read + cache_write,
+                t => t,
+            };
+            if total <= 0 {
+                continue;
+            }
+            let completed_at = match n(time.and_then(|t| t.get("completed"))) {
+                0 => None,
+                c => Some(c),
+            };
+            let session_parent_id = session_parent.get(&session_id).cloned().flatten();
+            let task_type = if session_parent_id
+                .as_deref()
+                .map_or(false, |p| p != session_id)
+            {
+                "subagent_child"
+            } else {
+                "interactive"
+            };
+            usage_rows.push(OcUsageRow {
+                id,
+                session_id,
+                turn_id,
+                provider_id,
+                model_id,
+                agent: s(data.get("agent")),
+                task_type: task_type.to_string(),
+                status: if completed_at.is_some() {
+                    "completed"
+                } else {
+                    "running"
+                }
+                .to_string(),
+                started_at: created,
+                completed_at,
+                input: input + cache_read + cache_write,
+                output,
+                reasoning,
+                cache_read,
+                cache_write,
+            });
+        }
+    }
+
+    // session_part → part (+ tool_usage)
+    {
+        let mut st = src
+            .prepare(
+                "SELECT message_id, session_id, ordinal, type, time_created, time_updated, data
+                 FROM session_part ORDER BY session_id, message_id, ordinal",
+            )
+            .map_err(sqlerr)?;
+        let rows = st
+            .query_map([], |r| {
+                Ok((
+                    rstr(r, 0),
+                    rstr(r, 1),
+                    ri(r, 2),
+                    rstr(r, 3),
+                    ri(r, 4),
+                    ri(r, 5),
+                    rstr(r, 6).unwrap_or_default(),
+                ))
+            })
+            .map_err(sqlerr)?;
+        for row in rows {
+            let (message_id, session_id, ordinal, ty, started_at, time_updated, data_raw) =
+                row.map_err(sqlerr)?;
+            let message_id = message_id.unwrap_or_default();
+            let session_id = session_id.unwrap_or_default();
+            let ty = ty.unwrap_or_default();
+            let id = format!("{message_id}:{ordinal}");
+            let duration_ms = (time_updated - started_at).max(0);
+            let data: Value = serde_json::from_str(&data_raw).unwrap_or(Value::Null);
+
+            // v1 mong đợi {type,tool,callID,state.output}; v2 dùng {type,name,id,state.content[]}
+            let out_data = if ty == "tool" {
+                let state = data.get("state");
+                let name = s(data.get("name"))
+                    .or_else(|| s(data.get("tool")))
+                    .unwrap_or_else(|| "tool".to_string());
+                let call_id = s(data.get("id"))
+                    .or_else(|| s(data.get("callID")))
+                    .unwrap_or_else(|| id.clone());
+                let output = v2_tool_output(state);
+                let status = s(state.and_then(|s| s.get("status")))
+                    .unwrap_or_else(|| "completed".to_string());
+                json!({
+                    "type": "tool",
+                    "tool": name,
+                    "callID": call_id,
+                    "state": { "status": status, "output": output }
+                })
+            } else {
+                data
+            };
+
+            tx.execute(
+                "INSERT OR REPLACE INTO part (id, message_id, session_id, sequence, data) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    id.as_str(),
+                    message_id.as_str(),
+                    session_id.as_str(),
+                    ordinal,
+                    out_data.to_string()
+                ],
+            )
+            .map_err(sqlerr)?;
+
+            let first = first_part_by_message.entry(message_id.clone()).or_insert(started_at);
+            if started_at < *first {
+                *first = started_at;
+            }
+
+            if out_data.get("type").and_then(|v| v.as_str()) != Some("tool") {
+                continue;
+            }
+            let state = out_data.get("state");
+            *tool_count_by_message.entry(message_id.clone()).or_insert(0) += 1;
+            tool_rows.push(OcToolRow {
+                turn_id: turn_by_message.get(&message_id).cloned().flatten(),
+                call_id: s(out_data.get("callID")).unwrap_or_else(|| id.clone()),
+                name: s(out_data.get("tool")).unwrap_or_else(|| "tool".to_string()),
+                status: s(state.and_then(|s| s.get("status")))
+                    .unwrap_or_else(|| "completed".to_string()),
+                output_bytes: state
+                    .and_then(|s| s.get("output"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.len() as i64)
+                    .unwrap_or(0),
+                id,
+                session_id,
+                started_at,
+                duration_ms,
+            });
+        }
+    }
+
+    Ok(())
+}
+
 fn build_opencode_db(file: &Path) -> Result<rusqlite::Connection, String> {
     let src = crate::db::open_readonly(file)
         .map_err(|e| format!("Không mở được DB OpenCode {}: {e}", file.display()))?;
@@ -211,6 +533,22 @@ fn build_opencode_db(file: &Path) -> Result<rusqlite::Connection, String> {
     let mut tool_count_by_message: HashMap<String, i64> = HashMap::new();
     let mut first_part_by_message: HashMap<String, i64> = HashMap::new();
 
+    // OpenCode 2 (v2 runtime) đọc bảng mới; chỉ fallback về bảng v1 khi DB chưa có v2.
+    let use_v2 = has_v2(&src);
+    if use_v2 {
+        ingest_v2(
+            &src,
+            &tx,
+            &mut session_parent,
+            &mut usage_rows,
+            &mut tool_rows,
+            &mut turn_by_message,
+            &mut tool_count_by_message,
+            &mut first_part_by_message,
+        )?;
+    }
+
+    if !use_v2 {
     // message
     {
         let mut st = src
@@ -383,6 +721,7 @@ fn build_opencode_db(file: &Path) -> Result<rusqlite::Connection, String> {
             });
         }
     }
+    } // !use_v2
 
     for u in &usage_rows {
         let first_part = first_part_by_message.get(&u.id);

@@ -1,10 +1,12 @@
 //! Ứng dụng desktop GPUI — thay cho frontend React/Vite + axum.
 //! Đọc DB trực tiếp qua `sources`/`queries`, không HTTP, không web build.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::TitleBar;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -152,6 +154,206 @@ fn digs(v: &Value, path: &[&str]) -> Option<String> {
     dig(v, path).and_then(|x| x.as_str()).map(str::to_string)
 }
 
+/// Một thanh hạn mức: nhãn, % đã dùng (độ dài thanh), chữ "Làm mới sau …".
+struct LimitMeter {
+    label: String,
+    pct: f32,
+    reset: String,
+    /// Window này đã vượt cap (chỉ CommandCode trả về).
+    exceeded: bool,
+}
+
+/// Thời gian còn lại tới mốc reset: "Làm mới sau 2 giờ" / "Làm mới sau 3 ngày".
+/// Làm tròn lên để 2 ngày 23h vẫn đọc là "3 ngày".
+fn refresh_in_text(at: chrono::DateTime<chrono::Utc>) -> String {
+    let left = at - chrono::Utc::now();
+    let secs = left.num_seconds();
+    if secs <= 0 {
+        "Làm mới ngay".to_string()
+    } else {
+        if secs >= 86_400 {
+            format!("Làm mới sau {} ngày", (secs + 86_399) / 86_400)
+        } else {
+            let hours = (secs + 3_599) / 3_600;
+            if hours >= 1 {
+                format!("Làm mới sau {hours} giờ")
+            } else {
+                format!("Làm mới sau {} phút", (secs + 59) / 60)
+            }
+        }
+    }
+}
+
+/// Mốc reset dạng epoch ms (CommandCode) → "Làm mới sau …".
+fn refresh_in_ms(ms: i64) -> Option<String> {
+    chrono::DateTime::from_timestamp_millis(ms).map(|t| refresh_in_text(t))
+}
+
+/// Mốc reset dạng ISO8601 (Ollama) → "Làm mới sau …".
+fn refresh_in_iso(iso: &str) -> Option<String> {
+    chrono::DateTime::parse_from_rfc3339(iso)
+        .ok()
+        .map(|t| refresh_in_text(t.to_utc()))
+}
+
+/// Cộng dồn token theo ngày của nhiều nguồn (khoá = chuỗi ngày/giờ).
+fn sum_daily(by_source: &BTreeMap<String, Vec<DailyRow>>) -> Vec<DailyRow> {
+    let mut merged: BTreeMap<String, DailyRow> = BTreeMap::new();
+    for rows in by_source.values() {
+        for r in rows {
+            let e = merged.entry(r.date.clone()).or_insert_with(|| DailyRow {
+                date: r.date.clone(),
+                fresh_in: 0,
+                cache_read: 0,
+                output: 0,
+                reasoning: 0,
+                req_count: 0,
+                agent_fresh_in: 0,
+                tool_calls: 0,
+            });
+            e.fresh_in += r.fresh_in;
+            e.cache_read += r.cache_read;
+            e.output += r.output;
+            e.reasoning += r.reasoning;
+            e.req_count += r.req_count;
+            e.agent_fresh_in += r.agent_fresh_in;
+            e.tool_calls += r.tool_calls;
+        }
+    }
+    merged.into_values().collect()
+}
+
+/// Mốc trục Y "đẹp": bội của 1 / 1.2 / 1.5 / 2 / 2.5 / 3 / 4 / 5 / 6 / 8 × 10^n
+/// vừa đủ lớn hơn giá trị cao nhất.
+fn nice_axis_max(max: f64) -> f64 {
+    let max = max.max(1.0);
+    let mant = 10f64.powf(max.log10().floor());
+    [1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
+        .iter()
+        .map(|m| m * mant)
+        .find(|v| *v >= max)
+        .unwrap_or(max)
+}
+
+/// Nhãn trục Y: 58M / 1.2K / 900 — gọn, không đuôi .0.
+fn axis_label(v: f64) -> String {
+    if v < 1.0 {
+        return "0".to_string();
+    }
+    let (val, unit) = if v >= 1_000_000_000.0 {
+        (v / 1_000_000_000.0, "B")
+    } else if v >= 1_000_000.0 {
+        (v / 1_000_000.0, "M")
+    } else if v >= 1_000.0 {
+        (v / 1_000.0, "K")
+    } else {
+        (v, "")
+    };
+    let s = if val >= 100.0 {
+        format!("{val:.0}")
+    } else if val >= 10.0 {
+        format!("{val:.1}")
+    } else {
+        format!("{val:.2}")
+    };
+    // Bỏ đuôi 0 / dấu chấm thừa — chỉ khi có phần thập phân ("900" phải giữ nguyên).
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &s
+    };
+    format!("{s}{unit}")
+}
+
+/// Cột biểu đồ một màu (tổng input = input mới + cache đọc). Bo 2 góc trên;
+/// bán kính không vượt nửa chiều cao để cột rất thấp không bị méo.
+/// `h == 0` (bucket rỗng) → không vẽ gì, tránh vạch xanh 2px ở đáy.
+fn bar_column(h: f32, color: u32) -> impl IntoElement {
+    let r = (h / 2.0).min(6.0);
+    div()
+        .when(h > 0.0, |d| {
+            d
+                // Mỗi bucket chia 2 cột nên mỗi cột giới hạn 12px.
+                .w_full()
+                .max_w(px(12.))
+                .h(px(h.max(2.0)))
+                .rounded_t(px(r))
+                .bg(rgb(color))
+        })
+}
+
+/// Màu thanh theo mức đã dùng: ≥80% đỏ, ≥60% cam, còn lại xanh.
+fn bar_color(pct: f32) -> u32 {
+    if pct >= 80.0 {
+        C_RED
+    } else if pct >= 60.0 {
+        C_AMBER
+    } else {
+        C_EMERALD
+    }
+}
+
+/// Ollama legacy có 2 hạn mức song song: phiên 5h (`session`) + tuần (`weekly`).
+/// Gói credit mới không có 2 hạn mức này.
+fn ollama_meters(snap: &Value) -> Vec<LimitMeter> {
+    let mut out = Vec::new();
+    for (label, key) in [("5h", "session"), ("Tuần", "weekly")] {
+        let Some(used) = digf(snap, &[key, "usedPct"]) else {
+            continue;
+        };
+        let reset = digs(snap, &[key, "resetsAt"])
+            .and_then(|s| refresh_in_iso(&s))
+            .unwrap_or_default();
+        out.push(LimitMeter {
+            label: label.to_string(),
+            pct: used as f32,
+            reset,
+            exceeded: false,
+        });
+    }
+    out
+}
+
+/// CommandCode cũng có window 5h + tuần; tháng chỉ dùng khi không có hai cái kia.
+fn commandcode_meters(snap: &Value) -> Vec<LimitMeter> {
+    let mut out = Vec::new();
+    for (label, key) in [("5h", "fiveHour"), ("Tuần", "weekly")] {
+        let Some(used) = digf(snap, &[key, "pctUsed"]) else {
+            continue;
+        };
+        let reset = digf(snap, &[key, "resetsAtMs"])
+            .map(|ms| ms as i64)
+            .and_then(refresh_in_ms)
+            .unwrap_or_default();
+        let exceeded = snap
+            .get(key)
+            .and_then(|w| w.get("exceeded"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        out.push(LimitMeter {
+            label: label.to_string(),
+            pct: used as f32,
+            reset,
+            exceeded,
+        });
+    }
+    if out.is_empty() {
+        if let Some(used) = digf(snap, &["monthly", "pctUsed"]) {
+            let reset = digf(snap, &["monthly", "resetsAtMs"])
+                .map(|ms| ms as i64)
+                .and_then(refresh_in_ms)
+                .unwrap_or_default();
+            out.push(LimitMeter {
+                label: "Tháng".to_string(),
+                pct: used as f32,
+                reset,
+                exceeded: false,
+            });
+        }
+    }
+    out
+}
+
 /* ---------- state ---------- */
 
 #[derive(Clone, Copy, PartialEq)]
@@ -220,6 +422,8 @@ struct QuotaData {
 
 struct DetailState {
     id: String,
+    /// nguồn sở hữu phiên (khi xem tổng hợp, id một mình không đủ để mở DB)
+    source: String,
     detail: Option<SessionDetail>,
     context: Option<SessionContext>,
     window_info: Option<ContextWindowInfo>,
@@ -231,11 +435,14 @@ struct DetailState {
 
 pub struct AppRoot {
     sources: Vec<SourceInfo>,
+    /// None = tổng hợp mọi nguồn (mặc định); Some(id) = chỉ xem một nguồn.
     active_source: Option<String>,
     page: Page,
     range: Range,
 
     daily: Vec<DailyRow>,
+    /// Token theo ngày tách riêng từng nguồn — chart vẽ 2 cột khác màu.
+    daily_by_source: BTreeMap<String, Vec<DailyRow>>,
     daily_loading: bool,
     daily_error: Option<String>,
 
@@ -243,7 +450,8 @@ pub struct AppRoot {
     quota_loading: bool,
     quota_error: Option<String>,
 
-    sessions: Vec<SessionRow>,
+    /// Piên của mọi nguồn khi đang xem tổng hợp; kèm source id để mở chi tiết.
+    sessions: Vec<(String, SessionRow)>,
     hidden_empty: i64,
     sessions_loading: bool,
     sessions_error: Option<String>,
@@ -266,7 +474,8 @@ pub struct AppRoot {
 impl AppRoot {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let sources = sources::list_sources();
-        let active_source = sources.first().map(|s| s.id.clone());
+        // Mặc định tổng hợp mọi nguồn (Claude + OpenCode) — xem chung token usage.
+        let active_source = None;
 
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Tìm theo tiêu đề hoặc thư mục…")
@@ -288,8 +497,9 @@ impl AppRoot {
             sources,
             active_source,
             page: Page::Dashboard,
-            range: Range::Week,
+            range: Range::Today,
             daily: Vec::new(),
+            daily_by_source: BTreeMap::new(),
             daily_loading: false,
             daily_error: None,
             quota: QuotaData::default(),
@@ -347,8 +557,10 @@ impl AppRoot {
     /* ---------- loaders ---------- */
 
     fn load_daily(&mut self, cx: &mut Context<Self>) {
-        let Some(source) = self.active_source.clone() else {
-            return;
+        // Nguồn cần đọc: nguồn đang chọn, hoặc mọi nguồn khi xem tổng hợp.
+        let ids: Vec<String> = match &self.active_source {
+            Some(id) => vec![id.clone()],
+            None => self.sources.iter().map(|s| s.id.clone()).collect(),
         };
         let opts = self.range.opts();
         self.daily_loading = true;
@@ -357,15 +569,33 @@ impl AppRoot {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    let conn = sources::open_source(&source)?;
-                    let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
-                    Ok::<_, String>(queries::usage_timeline(&db, &opts, None))
+                    let mut by_source: BTreeMap<String, Vec<DailyRow>> = BTreeMap::new();
+                    let mut errors: Vec<String> = Vec::new();
+                    for id in ids {
+                        let rows = (|| -> Result<Vec<DailyRow>, String> {
+                            let conn = sources::open_source(&id)?;
+                            let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
+                            Ok(queries::usage_timeline(&db, &opts, None))
+                        })();
+                        match rows {
+                            Ok(r) => {
+                                by_source.insert(id, r);
+                            }
+                            Err(e) => errors.push(format!("{id}: {e}")),
+                        }
+                    }
+                    Ok::<_, String>((by_source, errors))
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.daily_loading = false;
                 match result {
-                    Ok(rows) => this.daily = rows,
+                    Ok((by_source, errors)) => {
+                        this.daily = sum_daily(&by_source);
+                        this.daily_by_source = by_source;
+                        this.daily_error = (!errors.is_empty() && this.daily.is_empty())
+                            .then(|| errors.join(" · "));
+                    }
                     Err(e) => this.daily_error = Some(e),
                 }
                 cx.notify();
@@ -419,10 +649,14 @@ impl AppRoot {
     }
 
     fn load_sessions(&mut self, cx: &mut Context<Self>) {
-        let Some(source) = self.active_source.clone() else {
+        let ids: Vec<String> = match &self.active_source {
+            Some(id) => vec![id.clone()],
+            None => self.sources.iter().map(|s| s.id.clone()).collect(),
+        };
+        if ids.is_empty() {
             self.sessions.clear();
             return;
-        };
+        }
         let q = self.search.read(cx).value().to_string();
         let q = if q.trim().is_empty() {
             None
@@ -435,22 +669,41 @@ impl AppRoot {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    let conn = sources::open_source(&source)?;
-                    let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
-                    let opts = ListSessionsOpts {
-                        q,
-                        from: None,
-                        include_sub: false,
-                    };
-                    Ok::<_, String>(queries::list_sessions(&db, &opts))
+                    let mut all: Vec<(String, SessionRow)> = Vec::new();
+                    let mut hidden = 0i64;
+                    let mut errors: Vec<String> = Vec::new();
+                    for id in ids {
+                        let list = (|| -> Result<_, String> {
+                            let conn = sources::open_source(&id)?;
+                            let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
+                            let opts = ListSessionsOpts {
+                                q: q.clone(),
+                                from: None,
+                                include_sub: false,
+                            };
+                            Ok(queries::list_sessions(&db, &opts))
+                        })();
+                        match list {
+                            Ok(r) => {
+                                hidden += r.hidden_empty;
+                                all.extend(r.sessions.into_iter().map(|s| (id.clone(), s)));
+                            }
+                            Err(e) => errors.push(format!("{id}: {e}")),
+                        }
+                    }
+                    // Gộp nhiều nguồn → sắp lại theo lần cập nhật mới nhất.
+                    all.sort_by(|a, b| b.1.updated.cmp(&a.1.updated));
+                    Ok::<_, String>((all, hidden, errors))
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.sessions_loading = false;
                 match result {
-                    Ok(r) => {
-                        this.sessions = r.sessions;
-                        this.hidden_empty = r.hidden_empty;
+                    Ok((all, hidden, errors)) => {
+                        this.sessions = all;
+                        this.hidden_empty = hidden;
+                        this.sessions_error = (!errors.is_empty() && this.sessions.is_empty())
+                            .then(|| errors.join(" · "));
                     }
                     Err(e) => {
                         this.sessions.clear();
@@ -464,11 +717,11 @@ impl AppRoot {
         .detach();
     }
 
-    fn select_source(&mut self, id: String, cx: &mut Context<Self>) {
-        if self.active_source.as_deref() == Some(id.as_str()) {
+    fn select_source(&mut self, source: Option<String>, cx: &mut Context<Self>) {
+        if self.active_source == source {
             return;
         }
-        self.active_source = Some(id);
+        self.active_source = source;
         self.session_page = 0;
         self.detail = None;
         self._live_task = None;
@@ -478,7 +731,7 @@ impl AppRoot {
 
     /* ---------- detail ---------- */
 
-    fn open_detail(&mut self, id: String, cx: &mut Context<Self>) {
+    fn open_detail(&mut self, id: String, source: String, cx: &mut Context<Self>) {
         if let Some(d) = &self.detail {
             if d.id == id {
                 return;
@@ -486,6 +739,7 @@ impl AppRoot {
         }
         self.detail = Some(DetailState {
             id: id.clone(),
+            source,
             detail: None,
             context: None,
             window_info: None,
@@ -505,14 +759,19 @@ impl AppRoot {
     }
 
     fn load_detail(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.detail.as_ref().map(|d| d.id.clone()) else {
+        let Some((id, source)) = self
+            .detail
+            .as_ref()
+            .map(|d| (d.id.clone(), d.source.clone()))
+        else {
             return;
         };
         let bg_id = id.clone();
+        let bg_source = source.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    let conn = sources::open_source(&bg_id)?;
+                    let conn = sources::open_source(&bg_source)?;
                     let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
                     let detail = queries::get_session_detail(&db, &bg_id)?;
                     let context = queries::get_session_context(&db, &bg_id, 60, None).ok();
@@ -542,14 +801,19 @@ impl AppRoot {
     }
 
     fn start_live_poll(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.detail.as_ref().map(|d| d.id.clone()) else {
+        let Some((id, source)) = self
+            .detail
+            .as_ref()
+            .map(|d| (d.id.clone(), d.source.clone()))
+        else {
             return;
         };
         self._live_task = Some(cx.spawn(async move |this, cx| loop {
             let poll_id = id.clone();
+            let poll_source = source.clone();
             let feed = cx
                 .background_spawn(async move {
-                    let conn = sources::open_source(&poll_id)?;
+                    let conn = sources::open_source(&poll_source)?;
                     let db = conn.lock().map_err(|_| "Không khoá được DB".to_string())?;
                     Ok::<_, String>(queries::get_live_feed(&db, &poll_id, 60))
                 })
@@ -619,7 +883,26 @@ impl Render for AppRoot {
             .flex_col();
 
         /* header */
+        // Nút "Tổng hợp" (mặc định) + từng nguồn riêng.
         let mut source_buttons: Vec<AnyElement> = Vec::new();
+        let all_active = self.active_source.is_none();
+        source_buttons.push(
+            div()
+                .id("src-all")
+                .px_3()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .text_xs()
+                .when(all_active, |s| s.bg(rgb(C_VIOLET_DIM)).text_color(rgb(C_TEXT)))
+                .when(!all_active, |s| s.text_color(rgb(C_MUTED)))
+                .hover(|s| s.text_color(rgb(C_TEXT)))
+                .child("Tổng hợp")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.select_source(None, cx);
+                }))
+                .into_any_element(),
+        );
         for src in &self.sources {
             let active = self.active_source.as_deref() == Some(src.id.as_str());
             let id = src.id.clone();
@@ -638,7 +921,7 @@ impl Render for AppRoot {
                     .hover(|s| s.text_color(rgb(C_TEXT)))
                     .child(src.label.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_source(id.clone(), cx);
+                        this.select_source(Some(id.clone()), cx);
                     }))
                     .into_any_element(),
             );
@@ -687,74 +970,69 @@ impl Render for AppRoot {
             );
         }
 
+        // TitleBar của GPUI Kit: tự vẽ nút minimize/maximize/close và kéo cửa sổ
+        // (GNOME/Wayland không có server-side decoration). Khối này thay cho header
+        // cũ, nên phần nội dung bên dưới vẫn chiếm trọn chiều cao còn lại.
+        let header = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_4()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .size(px(28.))
+                                    .rounded_md()
+                                    .bg(rgb(C_VIOLET))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_color(rgb(0xffffff))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("Z"),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("ZCode Usage"),
+                            ),
+                    )
+                    .child(div().flex().items_center().gap_1().children(nav)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .children(source_buttons)
+                    .child(refresh)
+                    .child(keys_btn)
+                    .child(
+                        div()
+                            .size(px(8.))
+                            .rounded_full()
+                            .bg(rgb(if self.quota_loading { C_AMBER } else { C_EMERALD })),
+                    ),
+            );
+
         root = root.child(
-            div()
-                .w_full()
+            TitleBar::new()
                 .h(px(60.))
                 .px_5()
-                .flex()
-                .items_center()
-                .justify_between()
                 .bg(rgb(C_SURFACE))
-                .border_b_1()
                 .border_color(rgb(C_BORDER))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_4()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .size(px(28.))
-                                        .rounded_md()
-                                        .bg(rgb(C_VIOLET))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .text_color(rgb(0xffffff))
-                                        .font_weight(FontWeight::BOLD)
-                                        .child("Z"),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .child(
-                                            div()
-                                                .text_sm()
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .child("ZCode Usage"),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(rgb(C_DIM))
-                                                .child("theo dõi token & phiên"),
-                                        ),
-                                ),
-                        )
-                        .child(div().flex().items_center().gap_1().children(nav)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .children(source_buttons)
-                        .child(refresh)
-                        .child(keys_btn)
-                        .child(
-                            div()
-                                .size(px(8.))
-                                .rounded_full()
-                                .bg(rgb(if self.quota_loading { C_AMBER } else { C_EMERALD })),
-                        ),
-                ),
+                .child(header),
         );
 
         /* body */
@@ -786,6 +1064,12 @@ impl AppRoot {
         /* quota row */
         content = content.child(
             div()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Theo dõi hạn mức"),
+        );
+        content = content.child(
+            div()
                 .flex()
                 .gap_3()
                 .children([
@@ -811,28 +1095,7 @@ impl AppRoot {
             output += r.output;
             reasoning += r.reasoning;
         }
-        let cache_pct = if fresh + cache + output + reasoning > 0 {
-            (cache as f64 / (fresh + cache + output + reasoning) as f64 * 100.0).round() as i64
-        } else {
-            0
-        };
-        content = content.child(
-            div()
-                .flex()
-                .gap_3()
-                .children([
-                    self.kpi_card("Input", &fmt_tokens(fresh), C_EMERALD, "prompt gốc từ sessions".to_string())
-                        .into_any_element(),
-                    self.kpi_card("Input Cache", &fmt_tokens(cache), C_AMBER, format!("tiết kiệm cache ({cache_pct}%)"))
-                        .into_any_element(),
-                    self.kpi_card("Output", &fmt_tokens(output), C_CYAN, "token hoàn thành sinh ra".to_string())
-                        .into_any_element(),
-                    self.kpi_card("Thinking", &fmt_tokens(reasoning), C_VIOLET, "reasoning tokens nội tại".to_string())
-                        .into_any_element(),
-                ]),
-        );
-
-        /* chart */
+        /* range filter — nằm cùng hàng tiêu đề "Thống kê sử dụng" */
         let mut range_buttons: Vec<AnyElement> = Vec::new();
         for range in [Range::Today, Range::Week, Range::Month, Range::Ninety, Range::All] {
             let active = self.range == range;
@@ -856,63 +1119,165 @@ impl AppRoot {
             );
         }
 
-        let mut chart = div()
-            .h(px(230.))
-            .w_full()
-            .flex()
-            .items_end()
-            .gap_1();
-        let max_total = self
-            .daily
+        content = content.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Thống kê sử dụng"),
+                )
+                .child(div().flex().items_center().gap_1().children(range_buttons)),
+        );
+
+        content = content.child(
+            div()
+                .flex()
+                .gap_3()
+                .children([
+                    self.kpi_card("Input", &fmt_tokens(fresh), C_EMERALD)
+                        .into_any_element(),
+                    self.kpi_card("Input Cache", &fmt_tokens(cache), C_AMBER)
+                        .into_any_element(),
+                    self.kpi_card("Output", &fmt_tokens(output), C_CYAN)
+                        .into_any_element(),
+                    self.kpi_card("Thinking", &fmt_tokens(reasoning), C_VIOLET)
+                        .into_any_element(),
+                ]),
+        );
+
+        /* chart */
+
+        // Mỗi bucket vẽ 2 cột cạnh nhau (Claude / OpenCode) khác màu; chiều cao
+        // theo tổng input (mới + cache đọc). Bucket rỗng bị lọc hẳn.
+        let input_of = |r: &DailyRow| r.fresh_in + r.cache_read;
+        // Nguồn cố định theo thứ tự hiển thị (Claude trước, OpenCode sau).
+        let series: Vec<(String, String, u32)> = self
+            .sources
             .iter()
-            .map(|r| r.fresh_in + r.cache_read + r.output + r.reasoning)
+            .enumerate()
+            .map(|(i, s)| {
+                let color = match s.id.as_str() {
+                    crate::claude::CLAUDE_SOURCE_ID => C_CYAN,
+                    crate::opencode::OPENCODE_SOURCE_ID => C_VIOLET,
+                    _ => [C_CYAN, C_VIOLET, C_EMERALD][i % 3],
+                };
+                (s.id.clone(), s.label.clone(), color)
+            })
+            .collect();
+        // Các bucket có data: hợp mọi ngày/giờ của mọi nguồn.
+        let bars: Vec<&DailyRow> = self.daily.iter().filter(|r| input_of(r) > 0).collect();
+        // Trần của trục Y là tổng của một bucket (2 cột cộng lại) để so sánh được.
+        let max_total = bars
+            .iter()
+            .map(|r| {
+                series
+                    .iter()
+                    .map(|(id, _, _)| {
+                        self.daily_by_source
+                            .get(id)
+                            .and_then(|rows| rows.iter().find(|x| x.date == r.date))
+                            .map(input_of)
+                            .unwrap_or(0)
+                    })
+                    .sum::<i64>()
+            })
             .max()
             .unwrap_or(0);
-        let step = if self.daily.len() > 16 {
-            (self.daily.len() / 8).max(1)
+        const CHART_H: f32 = 170.0;
+        let scale = if max_total > 0 {
+            CHART_H / max_total as f32
+        } else {
+            0.0
+        };
+        let step = if bars.len() > 16 {
+            (bars.len() / 8).max(1)
         } else {
             1
         };
-        let len = self.daily.len();
-        for (i, r) in self.daily.iter().enumerate() {
-            let total = r.fresh_in + r.cache_read + r.output + r.reasoning;
-            let scale = if max_total > 0 {
-                170.0 / max_total as f32
-            } else {
-                0.0
-            };
-            let h_total = ((total as f32) * scale).max(if total > 0 { 2.0 } else { 0.0 });
-            let h_reasoning = (r.reasoning as f32 * scale).max(0.0);
-            let h_out = (r.output as f32 * scale).max(0.0);
-            let h_cache = (r.cache_read as f32 * scale).max(0.0);
-            let h_fresh = (r.fresh_in as f32 * scale).max(0.0);
+        let len = bars.len();
+
+        let mut plot = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .relative()
+            .flex()
+            .items_end()
+            .gap_1();
+        // Trục ngang đậm ở đáy (đường cơ sở) để tách biểu đồ khỏi nhãn ngày.
+        plot = plot.child(
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .h(px(1.))
+                .bg(rgba(0x8b93a780)),
+        );
+        // Gridline mờ nét đứt ở các mốc 25/50/75/100% (mốc 0 trùng trục đáy).
+        for frac in [0.25f32, 0.5, 0.75, 1.0] {
+            plot = plot.child(
+                div()
+                    .absolute()
+                    .bottom(px(CHART_H * frac))
+                    .left_0()
+                    .right_0()
+                    .border_t_1()
+                    .border_dashed()
+                    // rgba() nhận 0xRRGGBBAA; alpha 0x4d ≈ 30% như strokeDasharray cũ.
+                    .border_color(rgba(0x62728f4d)),
+            );
+        }
+        for (i, r) in bars.into_iter().enumerate() {
             let show_label = i % step == 0 || i + 1 == len;
-            chart = chart.child(
+            // 2 cột mảnh cạnh nhau trong một ô bucket.
+            let mut columns: Vec<AnyElement> = Vec::new();
+            for (id, _, color) in &series {
+                let h = self
+                    .daily_by_source
+                    .get(id)
+                    .and_then(|rows| rows.iter().find(|x| x.date == r.date))
+                    .map(input_of)
+                    .unwrap_or(0);
+                columns.push(bar_column(h as f32 * scale, *color).into_any_element());
+            }
+            // Cột dùng flex_1 + min_w_0; nhãn ngày tuyệt đối nằm dưới đáy nên
+            // chữ không kéo rộng cột.
+            plot = plot.child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .h_full()
+                    .relative()
                     .flex()
                     .flex_col()
                     .justify_end()
                     .items_center()
-                    .gap_1()
                     .child(
                         div()
                             .w_full()
-                            .h(px(h_total.max(1.0)))
-                            .rounded_sm()
-                            .overflow_hidden()
                             .flex()
-                            .flex_col()
-                            .child(div().w_full().h(px(h_reasoning)).bg(rgb(C_AMBER)))
-                            .child(div().w_full().h(px(h_out)).bg(rgb(C_EMERALD)))
-                            .child(div().w_full().h(px(h_cache)).bg(rgb(C_VIOLET)))
-                            .child(div().w_full().h(px(h_fresh)).bg(rgb(C_CYAN))),
+                            .items_end()
+                            .justify_center()
+                            .gap(px(2.))
+                            .children(columns),
                     )
                     .child(
                         div()
+                            .absolute()
+                            .bottom(px(-18.))
+                            .left_0()
+                            .right_0()
                             .text_xs()
                             .text_color(rgb(C_MUTED))
+                            .text_center()
+                            // Cột hẹp (khung nhiều bucket) khiến "12/08" xuống dòng
+                            // từng ký tự thành chữ dựng đứng — cấm wrap.
+                            .whitespace_nowrap()
                             .child(if show_label {
                                 fmt_short_date(&r.date)
                             } else {
@@ -921,6 +1286,36 @@ impl AppRoot {
                     ),
             );
         }
+
+        // Trục Y: 4 vạch chia từ 0 → mốc làm tròn đẹp (1/1.2/1.5/…/8 × 10^n),
+        // nhãn dạng "58M" cho khỏi dài.
+        let axis_max = nice_axis_max(max_total as f64);
+        let mut y_axis = div().w(px(44.)).h_full().relative().flex_shrink_0();
+        for frac in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+            let v = axis_max * frac as f64;
+            y_axis = y_axis.child(
+                div()
+                    .absolute()
+                    .bottom(px(CHART_H * frac - 7.0))
+                    .left_0()
+                    .right_0()
+                    .text_xs()
+                    .text_color(rgb(C_DIM))
+                    .child(axis_label(v)),
+            );
+        }
+
+        let chart = div()
+            .h(px(230.))
+            .pb(px(18.)) // chừa chỗ cho nhãn ngày (định vị tuyệt đối)
+            .w_full()
+            .flex()
+            .items_end()
+            .gap_2()
+            .child(y_axis)
+            // Trục dọc mảnh ngăn nhãn Y với vùng cột.
+            .child(div().h(px(CHART_H)).w(px(1.)).bg(rgba(0x8b93a780)))
+            .child(plot);
 
         content = content.child(
             card!()
@@ -931,36 +1326,28 @@ impl AppRoot {
                 .child(
                     div()
                         .flex()
-                        .items_center()
-                        .justify_between()
+                        .flex_col()
                         .child(
                             div()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child("Token theo thời gian"),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(rgb(C_MUTED))
-                                        .child("tổng token vào/ra (đã gồm cache & reasoning)"),
-                                ),
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("Token theo thời gian"),
                         )
-                        .child(div().flex().items_center().gap_2().children(range_buttons)),
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(C_MUTED))
+                                .child("tổng input (mới + cache đọc)"),
+                        ),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap_4()
-                        .child(legend_dot(C_CYAN, "input"))
-                        .child(legend_dot(C_VIOLET, "cache"))
-                        .child(legend_dot(C_EMERALD, "output"))
-                        .child(legend_dot(C_AMBER, "thinking")),
+                        .children(series.iter().map(|(_, label, color)| {
+                            legend_dot(*color, label.clone()).into_any_element()
+                        })),
                 )
                 .child(if self.daily_loading && self.daily.is_empty() {
                     div()
@@ -1007,6 +1394,8 @@ impl AppRoot {
         let mut main = "—".to_string();
         let mut line = "chưa cấu hình".to_string();
         let mut color = C_MUTED;
+        // Thanh hạn mức chi tiết (5h / tuần / tháng) — chỉ hiện khi provider có.
+        let mut meters: Vec<LimitMeter> = Vec::new();
 
         if configured && error.is_none() {
             match provider {
@@ -1020,40 +1409,45 @@ impl AppRoot {
                             .unwrap_or(0.0)
                             .clamp(0.0, 100.0) as f32;
                         color = C_EMERALD;
-                    } else if let Some(u) = digf(&snap, &["session", "usedPct"]) {
-                        main = format!("{u:.0}%");
-                        line = "phiên 5h".to_string();
-                        pct = u as f32;
+                    } else {
+                        meters = ollama_meters(&snap);
+                        // Không lặp lại % phiên 5h ở đầu card nữa — chỉ hiện các thanh.
+                        main = String::new();
+                        line = String::new();
                         color = C_VIOLET;
-                    } else if let Some(u) = digf(&snap, &["weekly", "usedPct"]) {
-                        main = format!("{u:.0}%");
-                        line = "tuần".to_string();
-                        pct = u as f32;
-                        color = C_VIOLET;
-                    } else if let Some(r) = digf(&snap, &["requests7d"]) {
-                        main = fmt_int(r as i64);
-                        line = "request / 7 ngày".to_string();
-                        color = C_CYAN;
+                        if meters.is_empty() {
+                            if let Some(r) = digf(&snap, &["requests7d"]) {
+                                main = fmt_int(r as i64);
+                                line = "request / 7 ngày".to_string();
+                                color = C_CYAN;
+                            }
+                        }
                     }
                 }
                 "commandcode" => {
-                    if let Some(t) = digf(&snap, &["credits", "totalRemaining"]) {
-                        main = format!("${t:.2}");
-                        line = "credit còn lại".to_string();
-                        color = C_EMERALD;
-                    }
-                    let limited = snap
-                        .get("limited")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false);
-                    if limited {
-                        line = "đã chạm giới hạn".to_string();
-                        color = C_RED;
-                    }
-                    pct = ["fiveHour", "weekly", "monthly"]
+                    // CommandCode dùng window 5h + tuần như Ollama, không phải credit.
+                    meters = commandcode_meters(&snap);
+                    main = String::new();
+                    line = String::new();
+                    color = C_VIOLET;
+                    // `limited` = gói có áp window limit (false = unlimited), KHÔNG phải
+                    // đã chạm giới hạn; chạm giới hạn thật là `exceeded` của từng window.
+                    let exceeded: Vec<&str> = meters
                         .iter()
-                        .filter_map(|k| digf(&snap, &[k, "usedPct"]))
-                        .fold(0.0f64, f64::max) as f32;
+                        .filter(|m| m.exceeded)
+                        .map(|m| m.label.as_str())
+                        .collect();
+                    if !exceeded.is_empty() {
+                        line = format!("đã chạm giới hạn {}", exceeded.join(" + "));
+                        color = C_RED;
+                    } else if meters.is_empty() {
+                        // Không có window limit → hiện credit còn lại như trước.
+                        if let Some(t) = digf(&snap, &["credits", "totalRemaining"]) {
+                            main = format!("${t:.2}");
+                            line = "credit còn lại".to_string();
+                            color = C_EMERALD;
+                        }
+                    }
                 }
                 "zcode" => {
                     if let Some(u) = digf(&snap, &["pctUsed"]) {
@@ -1110,18 +1504,69 @@ impl AppRoot {
                     )
                     .child(div().size(px(7.)).rounded_full().bg(rgb(status_color))),
             )
-            .child(
-                div()
-                    .text_2xl()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(color))
-                    .child(main),
-            )
-            .child(bar(pct, color))
-            .child(div().text_xs().text_color(rgb(C_DIM)).child(line))
+            // Khi có thanh hạn mức riêng thì không lặp lại số % lớn ở đầu card.
+            .when(!main.is_empty(), |this| {
+                this.child(
+                    div()
+                        .text_2xl()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(color))
+                        .child(main),
+                )
+            })
+            .when(meters.is_empty(), |this| {
+                this.child(bar(pct, color))
+                    .child(div().text_xs().text_color(rgb(C_DIM)).child(line.clone()))
+            })
+            .when(!meters.is_empty(), |this| {
+                this.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .children(meters.into_iter().map(|m| {
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(rgb(C_MUTED))
+                                                .child(m.label),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(rgb(bar_color(m.pct)))
+                                                .child(format!("{:.0}%", m.pct)),
+                                        ),
+                                )
+                                .child(bar(m.pct, bar_color(m.pct)))
+                                .when(!m.reset.is_empty(), |this| {
+                                    this.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(C_DIM))
+                                            .child(m.reset),
+                                    )
+                                })
+                        })),
+                )
+            })
+            // Chữ phụ (lỗi / giới hạn / credit) — chỉ khi có nội dung.
+            .when(!line.is_empty(), |this| {
+                this.child(div().text_xs().text_color(rgb(C_DIM)).child(line))
+            })
     }
 
-    fn kpi_card(&self, label: &'static str, value: &str, color: u32, sub: String) -> impl IntoElement {
+    fn kpi_card(&self, label: &'static str, value: &str, color: u32) -> impl IntoElement {
         card!()
             .flex_1()
             .min_w_0()
@@ -1137,7 +1582,6 @@ impl AppRoot {
                     .text_color(rgb(color))
                     .child(value.to_string()),
             )
-            .child(div().text_xs().text_color(rgb(C_DIM)).child(sub))
     }
 
     fn render_sessions(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1155,8 +1599,8 @@ impl AppRoot {
         let end = (start + page_size).min(total);
 
         let mut list: Vec<AnyElement> = Vec::new();
-        for row in &self.sessions[start..end] {
-            list.push(self.session_card(row, cx).into_any_element());
+        for (source, row) in &self.sessions[start..end] {
+            list.push(self.session_card(row, source, cx).into_any_element());
         }
 
         let list_panel = div()
@@ -1260,8 +1704,14 @@ impl AppRoot {
         }
     }
 
-    fn session_card(&self, row: &SessionRow, cx: &mut Context<Self>) -> impl IntoElement {
+    fn session_card(
+        &self,
+        row: &SessionRow,
+        source: &str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = row.id.clone();
+        let source = source.to_string();
         let is_open = self
             .detail
             .as_ref()
@@ -1292,7 +1742,7 @@ impl AppRoot {
             .when(is_open, |s| s.border_color(rgb(C_VIOLET)).bg(rgb(C_SURFACE2)))
             .hover(|s| s.border_color(rgb(C_VIOLET_DIM)))
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_detail(id.clone(), cx);
+                this.open_detail(id.clone(), source.clone(), cx);
             }))
             .child(
                 div()
@@ -1969,13 +2419,13 @@ fn bar(pct: f32, color: u32) -> impl IntoElement {
         .child(div().h_full().flex_grow(100.0 - p).bg(rgb(C_SURFACE2)))
 }
 
-fn legend_dot(color: u32, label: &'static str) -> impl IntoElement {
+fn legend_dot(color: u32, label: impl Into<SharedString>) -> impl IntoElement {
     div()
         .flex()
         .items_center()
         .gap_1()
         .child(div().size(px(7.)).rounded_full().bg(rgb(color)))
-        .child(div().text_xs().text_color(rgb(C_MUTED)).child(label))
+        .child(div().text_xs().text_color(rgb(C_MUTED)).child(label.into()))
 }
 
 fn chip(text: String, color: u32) -> impl IntoElement {
@@ -2162,6 +2612,14 @@ pub fn selftest() {
                 v.get("configured").and_then(Value::as_bool).unwrap_or(false),
                 v.get("error").and_then(Value::as_str).unwrap_or("-")
             );
+            let meters = match name {
+                "ollama" => ollama_meters(&v),
+                "commandcode" => commandcode_meters(&v),
+                _ => Vec::new(),
+            };
+            for m in meters {
+                println!("    {}: {:.0}% {}", m.label, m.pct, m.reset);
+            }
         }
     }
 }
@@ -2179,13 +2637,159 @@ pub fn run() {
                     title: Some("ZCode Usage Viewer".into()),
                     ..Default::default()
                 }),
+                // Trùng tên file .desktop để GNOME/Wayland lấy được tên + icon app
+                // (không có app_id → cửa sổ hiện "Unknown" và icon mặc định).
+                app_id: Some("zcode-usage-viewer".into()),
+                // GNOME/Wayland luôn ép client-side decoration; khai báo rõ để X11
+                // cũng không vẽ thêm titlebar hệ thống (tránh 2 thanh tiêu đề).
+                window_decorations: Some(WindowDecorations::Client),
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(1024.), px(640.))),
-                ..Default::default()
+                ..TitleBar::window_options()
             };
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| AppRoot::new(window, cx))
             })
             .expect("không mở được cửa sổ");
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn ollama_meters_hien_ca_5h_va_tuan_kem_reset() {
+        let snap = serde_json::json!({
+            "configured": true,
+            "kind": "legacy",
+            "session": { "usedPct": 100, "resetsAt": "2030-01-02T03:04:05Z" },
+            "weekly": { "usedPct": 23.4, "resetsAt": "2030-01-09T00:00:00Z" }
+        });
+        let m = ollama_meters(&snap);
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0].label, "5h");
+        assert_eq!(m[1].label, "Tuần");
+        assert!(
+            m[0].reset.starts_with("Làm mới sau "),
+            "phải kèm mốc reset: {:?}",
+            m[0].reset
+        );
+        assert!(m[1].reset.starts_with("Làm mới sau "));
+    }
+
+    #[::core::prelude::v1::test]
+    fn ollama_meters_rong_voi_goi_credit() {
+        let snap = serde_json::json!({ "credits": { "remainingUsd": 4.2, "pctRemaining": 42 } });
+        assert!(ollama_meters(&snap).is_empty());
+    }
+
+    #[::core::prelude::v1::test]
+    fn commandcode_meters_dung_5h_va_tuan_khong_phai_credit() {
+        let snap = serde_json::json!({
+            "configured": true,
+            "credits": { "totalRemaining": 12.5 },
+            "fiveHour": { "pctUsed": 40, "resetsAtMs": 1_900_000_000_000i64 },
+            "weekly": { "pctUsed": 10, "resetsAtMs": 1_900_500_000_000i64 },
+            "monthly": { "pctUsed": 5, "resetsAtMs": 1_901_000_000_000i64 }
+        });
+        let m = commandcode_meters(&snap);
+        assert_eq!(m.len(), 2, "chỉ 5h + tuần, không thêm tháng khi đã có 2 window");
+        assert_eq!(m[0].label, "5h");
+        assert_eq!(m[1].label, "Tuần");
+        assert!(m[0].reset.starts_with("Làm mới sau "));
+    }
+
+    #[::core::prelude::v1::test]
+    fn commandcode_exceeded_chi_khi_window_vuot_cap() {
+        // `limited: true` chỉ nghĩa là gói có áp window limit — không phải đã chạm.
+        let binh_thuong = serde_json::json!({
+            "limited": true,
+            "fiveHour": { "pctUsed": 10, "exceeded": false, "resetsAtMs": 1_900_000_000_000i64 },
+            "weekly": { "pctUsed": 61, "exceeded": false, "resetsAtMs": 1_900_500_000_000i64 }
+        });
+        assert!(commandcode_meters(&binh_thuong).iter().all(|m| !m.exceeded));
+
+        let vuot = serde_json::json!({
+            "limited": true,
+            "fiveHour": { "pctUsed": 100, "exceeded": true, "resetsAtMs": 1_900_000_000_000i64 },
+            "weekly": { "pctUsed": 61, "exceeded": false, "resetsAtMs": 1_900_500_000_000i64 }
+        });
+        let m = commandcode_meters(&vuot);
+        let ten: Vec<&str> = m.iter().filter(|m| m.exceeded).map(|m| m.label.as_str()).collect();
+        assert_eq!(ten, ["5h"], "chỉ window vượt cap mới bị đánh dấu");
+    }
+
+    #[::core::prelude::v1::test]
+    fn commandcode_meters_fallback_thang() {
+        let snap = serde_json::json!({
+            "monthly": { "pctUsed": 5, "resetsAtMs": 1_901_000_000_000i64 }
+        });
+        let m = commandcode_meters(&snap);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].label, "Tháng");
+    }
+
+    #[::core::prelude::v1::test]
+    fn sum_daily_cong_don_theo_ngay() {
+        let mk = |date: &str, fresh: i64, cache: i64| DailyRow {
+            date: date.to_string(),
+            fresh_in: fresh,
+            cache_read: cache,
+            output: 5,
+            reasoning: 1,
+            req_count: 2,
+            agent_fresh_in: 0,
+            tool_calls: 3,
+        };
+        let mut by = BTreeMap::new();
+        by.insert(
+            "claude-live".to_string(),
+            vec![mk("2026-12-08", 100, 10), mk("2026-12-07", 1, 0)],
+        );
+        by.insert(
+            "opencode-live".to_string(),
+            vec![mk("2026-12-08", 50, 5), mk("2026-12-06", 7, 0)],
+        );
+        let merged = sum_daily(&by);
+        assert_eq!(merged.len(), 3, "hợp các ngày của mọi nguồn");
+        let d8 = merged.iter().find(|r| r.date == "2026-12-08").unwrap();
+        assert_eq!(d8.fresh_in, 150);
+        assert_eq!(d8.cache_read, 15);
+        assert_eq!(d8.output, 10, "các trường khác cũng cộng");
+        assert_eq!(d8.req_count, 4);
+        // sắp theo ngày tăng dần nhờ BTreeMap
+        assert_eq!(merged.first().unwrap().date, "2026-12-06");
+    }
+
+    #[::core::prelude::v1::test]
+    fn nice_axis_max_chon_moc_dep() {
+        assert_eq!(nice_axis_max(58_000_000.0), 60_000_000.0);
+        assert_eq!(nice_axis_max(1.0), 1.0);
+        assert_eq!(nice_axis_max(0.0), 1.0, "không chia cho 0");
+        assert!(nice_axis_max(123.0) >= 123.0);
+    }
+
+    #[::core::prelude::v1::test]
+    fn axis_label_gon_dung_don_vi() {
+        assert_eq!(axis_label(58_000_000.0), "58M");
+        assert_eq!(axis_label(1_200_000.0), "1.2M");
+        assert_eq!(axis_label(15_000.0), "15K");
+        assert_eq!(axis_label(0.0), "0");
+        assert_eq!(axis_label(900.0), "900");
+    }
+
+    #[::core::prelude::v1::test]
+    fn refresh_in_text_doc_dung_don_vi() {
+        let day = chrono::Utc::now() + chrono::Duration::days(3);
+        assert_eq!(refresh_in_text(day), "Làm mới sau 3 ngày");
+        let hour = chrono::Utc::now() + chrono::Duration::hours(2);
+        assert_eq!(refresh_in_text(hour), "Làm mới sau 2 giờ");
+    }
+
+    #[::core::prelude::v1::test]
+    fn refresh_in_iso_doc_duoc_iso() {
+        assert!(refresh_in_iso("2030-01-02T03:04:05Z").is_some());
+        assert!(refresh_in_iso("không phải ngày").is_none());
+    }
 }
