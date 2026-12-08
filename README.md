@@ -94,48 +94,148 @@ Chọn nguồn **OpenCode (SQLite)** trong header — đọc DB tại `~/.local/
 
 ## Đồng bộ usage giữa nhiều máy
 
-Mỗi máy tự xuất một **snapshot usage** nhỏ rồi đặt vào thư mục chung (Syncthing,
-OneDrive, Google Drive…). Viewer quét thư mục đó và mở snapshot như nguồn phụ —
-chart và bảng phiên tự cộng thêm, không cần server trung tâm.
+Mỗi máy tự xuất một **snapshot usage** nhỏ, đặt vào một thư mục chung do
+Syncthing đồng bộ. Viewer quét thư mục đó, mở snapshot như nguồn phụ — chart và
+bảng phiên tự cộng thêm, không cần server trung tâm.
 
-```bash
-# xuất snapshot (không mở cửa sổ). Không truyền DIR thì dùng ZUV_SYNC_DIR
-# hoặc ~/Sync/zuv-usage. Chỉ ghi lại khi dữ liệu local đổi; thêm --force
-# nếu muốn xuất lại bằng mọi giá.
-zuv-server --export-usage "$HOME/Sync/zuv-usage"
+```text
+Máy Windows                              Máy Linux
+  zuv-server --export-usage                zuv-server --export-usage
+          │                                        │
+          ▼                                        ▼
+  usage-windows-claude.db          usage-linux-claude.db
+  usage-windows-opencode.db        usage-linux-opencode.db
+          │                                        │
+          └────────►  ~/Sync/zuv-usage  ◄──────────┘
+                     (Syncthing 2 chiều)
+                              │
+                              ▼
+              Viewer quét file của máy KHÁC
+              → thêm nguồn "windows · Claude", "linux · OpenCode"…
 ```
 
+### Dữ liệu được sync
+
 - Snapshot gồm **chỉ** `session` / `model_usage` / `tool_usage` + `meta`
-  (`machine`, `tool`, `exported_at`) — **không** transcript, prompt, code hay API key.
-- Tên file: `usage-<machine>-<claude|opencode>.db`. Mỗi máy chỉ ghi file của
-  chính nó nên sync không bao giờ conflict.
-- Đặt env `ZUV_SYNC_DIR` trỏ tới thư mục chung: viewer tự quét file của **máy
-  khác** (bỏ file của chính máy này để không đếm đôi), thêm nút nguồn
-  `<machine> · Claude Code` / `<machine> · OpenCode`, và tự export mỗi 15 phút
-  khi dữ liệu local đổi (fingerprint mtime).
-- Máy kia chưa có app? Chỉ cần chép snapshot vào thư mục chung là đủ; nút
-  **Làm mới** sẽ nạp lại danh sách nguồn.
-- Context/transcript của máy khác để trống (chỉ máy sở hữu dữ liệu gốc mới có).
-- Ngày/giờ tính theo epoch ms và múi giờ máy đang xem; nếu 2 máy khác TZ thì
-  số liệu theo ngày sẽ lệch — đặt cùng TZ nếu cần khớp tuyệt đối.
-- Chưa tự dedupe theo message id: nếu bạn copy cùng một phiên sang cả 2 máy
-  thì phiên đó sẽ xuất hiện ở cả hai nguồn (chọn 1 nguồn ở header để xem riêng).
+  (`machine`, `tool`, `exported_at`).
+- **Không** có transcript, nội dung message, prompt, code hay API key.
+- Có **title và directory** của phiên (để bảng Phiên hiển thị được) — nếu tên
+  phiên/đường dẫn dự án là thông tin nhạy cảm, chỉ chia sẻ thư mục qua Syncthing
+  riêng tư, đừng dùng cloud công khai.
+- Tên file: `usage-<machine>-<claude|opencode>.db`. Mỗi máy **chỉ ghi file của
+  chính nó** nên không bao giờ conflict khi sync.
+- Kích thước thực tế ~vài trăm KB–vài MB (Claude 7k message ≈ 3,8 MB), nhỏ hơn
+  rất nhiều so với raw `~/.claude/projects` (hàng trăm MB) hay `opencode.db`.
+
+### Chuẩn bị chung (làm trên cả 2 máy)
+
+1. Cài app bản có tính năng sync (build từ repo này, hoặc gói `.deb`/installer).
+2. Chọn một thư mục chung, ví dụ:
+   - Windows: `%USERPROFILE%\Sync\zuv-usage`
+   - Linux: `~/Sync/zuv-usage`
+3. Đặt biến môi trường `ZUV_SYNC_DIR` trỏ tới thư mục đó. Viewer chỉ bật đồng bộ
+   khi biến này tồn tại; app cũng tự export mỗi 15 phút khi đang mở.
+4. (Tuỳ chọn) Đặt `MACHINE_LABEL` thành tên ngắn (`windows`, `linux`) để tên
+   nguồn dễ đọc. Mặc định là hostname.
+   > **Lưu ý:** `MACHINE_LABEL` nằm trong tên file và dùng để bỏ qua file của
+   > chính máy mình. Nếu đổi label sau khi đã có snapshot cũ, phải **xoá các file
+   > `usage-<label-cũ>-*.db`** trên cả 2 máy, nếu không chúng sẽ bị coi là của
+   > "máy khác" và bị đếm hai lần.
+
+### Cài & cấu hình Syncthing trên Windows
+
+```powershell
+winget install --id Syncthing.Syncthing -e --accept-package-agreements --accept-source-agreements
+```
+
+Sau khi cài, mở terminal mới rồi chạy (hoặc mở Syncthing từ Start Menu):
+
+```powershell
+syncthing serve --no-browser
+```
+
+- Mở GUI: <http://127.0.0.1:8384>
+- Tạo/khai báo folder trỏ tới `%USERPROFILE%\Sync\zuv-usage`
+  (GUI: **Add Folder** → Folder ID `zuv-usage`, Path như trên).
+- Lấy **Device ID** của máy Windows (GUI: **Actions → Show ID**) để nhập sang máy Linux.
+- Muốn Syncthing tự chạy khi đăng nhập: tạo shortcut trong `shell:startup`
+  trỏ tới `syncthing.exe serve --no-browser --no-restart`, đặt **Run: Minimized**.
+- Lần đầu chạy, cho phép Windows Firewall trên mạng riêng để 2 máy thấy nhau.
+
+Đặt biến môi trường cho app (mở PowerShell mới sau khi chạy):
+
+```powershell
+[Environment]::SetEnvironmentVariable('ZUV_SYNC_DIR', "$env:USERPROFILE\Sync\zuv-usage", 'User')
+```
+
+Xuất snapshot lần đầu và kiểm tra:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\zcode-usage-viewer\zuv-server.exe" --export-usage "$env:USERPROFILE\Sync\zuv-usage"
+Get-ChildItem "$env:USERPROFILE\Sync\zuv-usage"
+# usage-<machine>-claude.db, usage-<machine>-opencode.db
+```
+
+### Cài & cấu hình Syncthing trên Linux
+
+```bash
+# Debian/Ubuntu
+sudo apt install syncthing
+systemctl --user enable --now syncthing   # gói distro thường kèm user service
+```
+
+- Mở GUI: <http://127.0.0.1:8384> (nếu chạy tay: `syncthing serve --no-browser`).
+- Lấy **Device ID** của máy Linux (GUI: **Actions → Show ID**).
+- Nhận folder `zuv-usage` do máy Windows chia sẻ, chọn path `~/Sync/zuv-usage`
+  (hoặc tự Add Folder rồi share ngược lại cho máy Windows).
+
+Đặt `ZUV_SYNC_DIR` cho app desktop. Cách bền vững trên distro dùng systemd:
+
+```bash
+mkdir -p ~/.config/environment.d
+echo 'ZUV_SYNC_DIR=%h/Sync/zuv-usage' > ~/.config/environment.d/zuv-sync.conf
+# đăng xuất/đăng nhập lại để desktop session nhận biến
+```
+
+Hoặc tạm thời trong shell:
+
+```bash
+export ZUV_SYNC_DIR="$HOME/Sync/zuv-usage"
+zuv-server --export-usage
+ls ~/Sync/zuv-usage
+```
+
+### Ghép 2 máy (pairing)
+
+1. Trên **Windows** → Add Remote Device → dán Device ID của Linux.
+2. Trên **Linux** → nhận device vừa xuất hiện (hoặc Add Remote Device → dán
+   Device ID Windows).
+3. Trên **Windows**: sửa folder `zuv-usage` → tab **Sharing** → tick máy Linux.
+4. Trên **Linux**: nhận folder chia sẻ, đặt path `~/Sync/zuv-usage`.
+5. Chờ cả hai báo **Up to date**. Kiểm tra mỗi bên thấy đủ 4 file:
+
+```text
+usage-windows-claude.db    usage-linux-claude.db
+usage-windows-opencode.db  usage-linux-opencode.db
+```
 
 ### Lịch export tự động
 
-Windows (Task Scheduler, mỗi 15 phút):
+**Windows — Task Scheduler, 15 phút/lần** (đã tạo sẵn nếu bạn dùng bản cài):
 
 ```powershell
-schtasks /Create /SC MINUTE /MO 15 /TN "zuv-export-usage" /TR "\"%LOCALAPPDATA%\Programs\zcode-usage-viewer\zuv-server.exe\" --export-usage \"%USERPROFILE%\Sync\zuv-usage\""
+schtasks /Create /SC MINUTE /MO 15 /TN "zuv-export-usage" /TR "\"$env:LOCALAPPDATA\Programs\zcode-usage-viewer\zuv-server.exe\" --export-usage \"$env:USERPROFILE\Sync\zuv-usage\"" /F
+schtasks /Run /TN "zuv-export-usage"   # chạy thử
 ```
 
-Linux (systemd user timer):
+**Linux — systemd user timer:**
 
 ```ini
 # ~/.config/systemd/user/zuv-export.service
 [Service]
 Type=oneshot
 Environment=ZUV_SYNC_DIR=%h/Sync/zuv-usage
+# đổi path nếu binary nằm chỗ khác (gói .deb thường là /usr/bin/zuv-server)
 ExecStart=%h/.local/bin/zuv-server --export-usage
 ```
 
@@ -148,7 +248,39 @@ OnUnitActiveSec=15min
 WantedBy=timers.target
 ```
 
-Bật: `systemctl --user enable --now zuv-export.timer`.
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now zuv-export.timer
+systemctl --user list-timers zuv-export.timer
+```
+
+Nếu app đang mở và đã có `ZUV_SYNC_DIR`, app tự export mỗi 15 phút; lịch trên
+chỉ cần cho lúc app đóng. Export chỉ ghi file khi dữ liệu local đổi
+(fingerprint mtime); dùng `--force` nếu muốn xuất lại bằng mọi giá.
+
+### Xem dữ liệu máy kia trong app
+
+- Mở app trên **một trong hai máy** (máy nào cũng được).
+- Header có thêm nút nguồn, ví dụ `linux · Claude Code`, `linux · OpenCode`.
+- Chọn **Tổng hợp** để cộng tất cả, hoặc chọn 1 nguồn để xem riêng.
+- Snapshot mới về trong lúc app đang mở: bấm **Làm mới** để nạp lại danh sách
+  nguồn (không cần khởi động lại).
+- Context/transcript của máy khác để trống — chỉ máy sở hữu dữ liệu gốc mới có.
+
+### Kiểm tra & xử lý sự cố
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| Không thấy nguồn máy kia | Syncthing đã **Up to date**? Đúng 4 file trong thư mục? Đã bấm **Làm mới**? `ZUV_SYNC_DIR` của app có trỏ đúng thư mục? |
+| File không cập nhật | App/timer có chạy? Chạy tay `zuv-server --export-usage`; nếu vẫn không ghi, thêm `--force` |
+| Bị đếm hai lần | Đã đổi `MACHINE_LABEL` mà chưa xoá snapshot cũ? Hoặc copy cùng một phiên sang 2 máy — chọn 1 nguồn ở header để xem riêng |
+| Snapshot mở lỗi | File đang sync dở: chờ Syncthing xong rồi **Làm mới**; xoá file `.tmp` còn sót nếu có |
+| Số theo ngày lệch | Row lưu epoch ms, bucket theo múi giờ máy đang xem; đặt 2 máy cùng TZ nếu cần khớp tuyệt đối |
+| Muốn kiểm tra nhanh | `zuv-server --selftest` — liệt kê mọi nguồn (kể cả snapshot) và số token 7 ngày |
+
+> Snapshot **chưa tự dedupe** theo message id. Phiên bình thường trên 2 máy là
+> khác nhau nên không ảnh hưởng; chỉ đếm đôi khi bạn copy nguyên một phiên từ
+> máy này sang máy kia.
 
 ## Cấu trúc
 
