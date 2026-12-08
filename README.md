@@ -100,7 +100,8 @@ chart và bảng phiên tự cộng thêm, không cần server trung tâm.
 
 ```bash
 # xuất snapshot (không mở cửa sổ). Không truyền DIR thì dùng ZUV_SYNC_DIR
-# hoặc ~/Sync/zuv-usage
+# hoặc ~/Sync/zuv-usage. Chỉ ghi lại khi dữ liệu local đổi; thêm --force
+# nếu muốn xuất lại bằng mọi giá.
 zuv-server --export-usage "$HOME/Sync/zuv-usage"
 ```
 

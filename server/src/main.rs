@@ -93,9 +93,12 @@ fn main() {
             .filter(|a| !a.starts_with("--"))
             .map(std::path::PathBuf::from)
             .unwrap_or_else(sync::default_export_dir);
-        match sync::export_usage(&dir, true) {
+        // Mặc định bỏ qua khi fingerprint chưa đổi để không đẩy file lên
+        // Syncthing mỗi 15 phút; `--force` để xuất lại bằng mọi giá.
+        let force = args.iter().any(|a| a == "--force");
+        match sync::export_usage(&dir, force) {
             Ok(files) if files.is_empty() => {
-                println!("Không có nguồn dữ liệu để xuất.");
+                println!("Không có dữ liệu mới để xuất (dùng --force để xuất lại).");
             }
             Ok(files) => {
                 for f in files {
