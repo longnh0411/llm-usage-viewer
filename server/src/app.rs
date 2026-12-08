@@ -1195,7 +1195,9 @@ impl AppRoot {
                 let color = match s.id.as_str() {
                     crate::claude::CLAUDE_SOURCE_ID => C_CYAN,
                     crate::opencode::OPENCODE_SOURCE_ID => C_VIOLET,
-                    _ => [C_CYAN, C_VIOLET, C_EMERALD][i % 3],
+                    // Snapshot máy khác: palette riêng để 4 series không trùng màu.
+                    _ => [C_EMERALD, C_AMBER, C_RED, C_CYAN, C_VIOLET]
+                        [i.saturating_sub(2) % 5],
                 };
                 (s.id.clone(), s.label.clone(), color)
             })
@@ -1268,19 +1270,25 @@ impl AppRoot {
             let show_label = i % step == 0 || i + 1 == len;
             // 2 cột mảnh cạnh nhau trong một ô bucket.
             let mut columns: Vec<AnyElement> = Vec::new();
-            for (id, _, color) in &series {
-                let h = self
+            // Dữ liệu cho tooltip: đúng số token từng nguồn trong bucket này.
+            let mut tip_rows: Vec<(u32, String, i64)> = Vec::with_capacity(series.len());
+            for (id, label, color) in &series {
+                let v = self
                     .daily_by_source
                     .get(id)
                     .and_then(|rows| rows.iter().find(|x| x.date == r.date))
                     .map(input_of)
                     .unwrap_or(0);
-                columns.push(bar_column(h as f32 * scale, *color).into_any_element());
+                tip_rows.push((*color, label.clone(), v));
+                columns.push(bar_column(v as f32 * scale, *color).into_any_element());
             }
+            let tip_total: i64 = tip_rows.iter().map(|(_, _, v)| *v).sum();
+            let tip_date = r.date.clone();
             // Cột dùng flex_1 + min_w_0; nhãn ngày tuyệt đối nằm dưới đáy nên
             // chữ không kéo rộng cột.
             plot = plot.child(
                 div()
+                    .id(("bar", i))
                     .flex_1()
                     .min_w_0()
                     .h_full()
@@ -1289,6 +1297,82 @@ impl AppRoot {
                     .flex_col()
                     .justify_end()
                     .items_center()
+                    // Hover vào cột (hoặc khoảng trống cùng bucket) → tooltip
+                    // hiện chính xác token từng nguồn, ví dụ:
+                    //   Claude Code   25.20M
+                    //   OpenCode     700.0K
+                    .tooltip(move |window, cx| {
+                        let date = tip_date.clone();
+                        let rows = tip_rows.clone();
+                        gpui_kit::component::tooltip::Tooltip::element(move |_, _| {
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .min_w(px(178.))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(C_MUTED))
+                                        .child(date.clone()),
+                                )
+                                .children(rows.iter().map(|(color, label, value)| {
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_3()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap_2()
+                                                .child(
+                                                    div()
+                                                        .size(px(7.))
+                                                        .rounded_full()
+                                                        .bg(rgb(*color)),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(rgb(C_TEXT))
+                                                        .child(label.clone()),
+                                                ),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(fmt_tokens(*value)),
+                                        )
+                                }))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap_3()
+                                        .pt_1()
+                                        .mt_1()
+                                        .border_t_1()
+                                        .border_color(rgb(C_BORDER))
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(rgb(C_MUTED))
+                                                .child("Tổng"),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(fmt_tokens(tip_total)),
+                                        ),
+                                )
+                        })
+                        .build(window, cx)
+                    })
                     .child(
                         div()
                             .w_full()
