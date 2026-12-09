@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+#[allow(unused_imports)]
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -1002,9 +1003,8 @@ impl Render for AppRoot {
             );
         }
 
-        // TitleBar của GPUI Kit: tự vẽ nút minimize/maximize/close và kéo cửa sổ
-        // (GNOME/Wayland không có server-side decoration). Khối này thay cho header
-        // cũ, nên phần nội dung bên dưới vẫn chiếm trọn chiều cao còn lại.
+        // Khối header (logo, tab, nguồn, nút) — phần nội dung, không phải caption
+        // của cửa sổ.
         let header = div()
             .flex_1()
             .min_w_0()
@@ -1058,14 +1058,29 @@ impl Render for AppRoot {
                     ),
             );
 
-        root = root.child(
-            TitleBar::new()
-                .h(px(60.))
-                .px_5()
-                .bg(rgb(C_SURFACE))
-                .border_color(rgb(C_BORDER))
-                .child(header),
-        );
+        // Windows: cửa sổ đã có title bar hệ thống kèm nút minimize/maximize/close,
+        // nên chỉ vẽ header thường — tránh 2 bộ nút chồng nhau.
+        // Linux (GNOME/Wayland) dùng client-side decoration, không có title bar hệ
+        // thống, nên giữ TitleBar của GPUI Kit để tự vẽ nút + kéo/double-click cửa sổ.
+        #[cfg(target_os = "windows")]
+        let title_bar = div()
+            .h(px(60.))
+            .px_5()
+            .bg(rgb(C_SURFACE))
+            .border_b_1()
+            .border_color(rgb(C_BORDER))
+            .flex()
+            .items_center()
+            .child(header);
+        #[cfg(not(target_os = "windows"))]
+        let title_bar = TitleBar::new()
+            .h(px(60.))
+            .px_5()
+            .bg(rgb(C_SURFACE))
+            .border_color(rgb(C_BORDER))
+            .child(header);
+
+        root = root.child(title_bar);
 
         /* body */
         let body = match self.page {
@@ -2748,6 +2763,14 @@ pub fn run() {
             use gpui_kit::component::theme::{Theme, ThemeMode};
             Theme::change(ThemeMode::Dark, None, cx);
             let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
+            // None: để hệ điều hành tự vẽ title bar native.
+            #[cfg(target_os = "windows")]
+            let (decorations, extra) = (None, WindowOptions::default());
+            // GNOME/Wayland luôn ép client-side decoration; khai báo Client để X11
+            // cũng không vẽ thêm titlebar hệ thống (tránh 2 thanh tiêu đề), và để
+            // TitleBar của GPUI Kit tự vẽ nút minimize/maximize/close.
+            #[cfg(not(target_os = "windows"))]
+            let (decorations, extra) = (Some(WindowDecorations::Client), TitleBar::window_options());
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
                     title: Some("ZCode Usage Viewer".into()),
@@ -2756,12 +2779,10 @@ pub fn run() {
                 // Trùng tên file .desktop để GNOME/Wayland lấy được tên + icon app
                 // (không có app_id → cửa sổ hiện "Unknown" và icon mặc định).
                 app_id: Some("zcode-usage-viewer".into()),
-                // GNOME/Wayland luôn ép client-side decoration; khai báo rõ để X11
-                // cũng không vẽ thêm titlebar hệ thống (tránh 2 thanh tiêu đề).
-                window_decorations: Some(WindowDecorations::Client),
+                window_decorations: decorations,
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(1024.), px(640.))),
-                ..TitleBar::window_options()
+                ..extra
             };
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| AppRoot::new(window, cx))
