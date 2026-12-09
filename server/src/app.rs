@@ -1,4 +1,4 @@
-//! Ứng dụng desktop GPUI — thay cho frontend React/Vite + axum.
+//! Ứng dụng desktop GPUI — UI native, thay cho web build/HTTP server cũ.
 //! Đọc DB trực tiếp qua `sources`/`queries`, không HTTP, không web build.
 
 use std::collections::BTreeMap;
