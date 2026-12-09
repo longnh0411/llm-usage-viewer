@@ -5,9 +5,11 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod canonical;
 mod claude;
 mod context_window;
 mod db;
+mod declarative;
 mod opencode;
 mod provider_keys;
 mod queries;

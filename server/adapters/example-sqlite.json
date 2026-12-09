@@ -1,0 +1,24 @@
+{
+  "id": "example-agent",
+  "label": "Example Agent",
+  "detect": {
+    "files": ["~/.example-agent/history.sqlite"],
+    "globs": ["~/.example-agent/**/*.db"]
+  },
+  "sessions": {
+    "sql": "SELECT id, parent_id, cwd AS directory, title, created_at AS time_created, updated_at AS time_updated, archived_at AS time_archived FROM sessions"
+  },
+  "usage": {
+    "sql": "SELECT id, session_id, turn_id, provider AS provider_id, model AS model_id, agent, 'interactive' AS task_type, status, created_at AS started_at, completed_at, input_tokens, output_tokens, reasoning_tokens, cache_read AS cache_read_input_tokens, cache_write AS cache_creation_input_tokens FROM messages",
+    "map": {
+      "cache_read_input_tokens": "cache_read",
+      "cache_creation_input_tokens": "cache_write"
+    }
+  },
+  "messages": {
+    "sql": "SELECT id, session_id, seq AS sequence, json_object('role', role, 'time', json_object('created', created_at), 'modelId', model) AS data FROM messages ORDER BY session_id, seq"
+  },
+  "parts": {
+    "sql": "SELECT id, message_id, session_id, seq AS sequence, data FROM parts ORDER BY session_id, message_id, seq"
+  }
+}

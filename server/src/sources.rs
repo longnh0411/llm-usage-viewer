@@ -12,6 +12,7 @@ pub enum SourceKind {
     Live,
     Claude,
     Opencode,
+    Declarative,
 }
 
 #[derive(Clone, Serialize)]
@@ -42,6 +43,12 @@ pub fn list_sources() -> Vec<SourceInfo> {
         out.push(s);
     }
     out.extend(crate::sync::list_snapshots());
+    // Adapter khai báo: auto-detect theo file/glob trong ~/.config/.../adapters.
+    for s in crate::declarative::detected() {
+        if !out.iter().any(|x| x.id == s.id) {
+            out.push(s);
+        }
+    }
     out
 }
 
@@ -74,6 +81,11 @@ pub fn open_source(id: &str) -> Result<Arc<Mutex<rusqlite::Connection>>, String>
             );
         }
         return crate::opencode::open_opencode_db();
+    }
+
+    // Adapter khai báo (config JSON) → dựng canonical schema in-memory.
+    if crate::declarative::has(id) {
+        return crate::declarative::open(id);
     }
 
     let cached = pool().lock().unwrap().get(id).cloned();

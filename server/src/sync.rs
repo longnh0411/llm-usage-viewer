@@ -117,6 +117,7 @@ fn tool_key(kind: SourceKind) -> &'static str {
         SourceKind::Claude => "claude",
         SourceKind::Opencode => "opencode",
         SourceKind::Live => "live",
+        SourceKind::Declarative => "declarative",
     }
 }
 
@@ -125,6 +126,7 @@ fn tool_label(kind: SourceKind) -> &'static str {
         SourceKind::Claude => "Claude Code",
         SourceKind::Opencode => "OpenCode",
         SourceKind::Live => "ZCode",
+        SourceKind::Declarative => "Adapter",
     }
 }
 

@@ -291,11 +291,14 @@ server/                  # ứng dụng desktop Rust (GPUI + GPUI Kit + rusqlite
     app.rs               # toàn bộ UI GPUI: dashboard, sessions, chi tiết, provider keys
     db.rs                # thư mục data chuẩn từng OS + migrate data cũ
     queries.rs           # SQL gộp: sessions / turns / tools / agents / parts
-    sources.rs           # registry nguồn (claude jsonl + opencode sqlite + snapshot máy khác)
+    canonical.rs         # DDL schema chuẩn nội bộ — hợp đồng chung của mọi adapter
+    sources.rs           # registry nguồn (builtin + snapshot máy khác + adapter khai báo)
+    declarative.rs       # adapter JSON (auto-detect SQLite → canonical schema)
     sync.rs              # export/đọc snapshot usage để đồng bộ nhiều máy
     claude.rs, opencode.rs, context_window.rs   # adapter nguồn ngoài
     provider_keys.rs     # CRUD API key provider (data/provider-keys.json)
     quota/               # hạn mức ollama / commandcode / zcode / opencode
+  adapters/              # mẫu adapter khai báo (example-sqlite.json)
   build.rs               # vá symlink dev libxkbcommon-x11 / libxcb-xkb khi thiếu
 
 packaging/linux/         # .deb: usr/bin/zuv-server + desktop entry + icon
@@ -322,4 +325,36 @@ golden/                  # fixture JSON + schema SQL (P0)
 
 ## Thêm nguồn dữ liệu mới
 
-`server/src/sources.rs` là chỗ cắm adapter thêm nguồn — registry nguồn (`list_sources` / `find_source` / `open_source`) đã có sẵn cho *live* (ZCode), *claude jsonl* và *opencode sqlite*. Thêm nguồn mới: viết adapter trả về cùng schema `Usage`, đăng ký vào registry → dashboard tự hiện.
+Có 2 cách, ưu tiên cách 1:
+
+### 1) Adapter khai báo (không cần build lại)
+
+Drop file JSON vào `~/.config/zcode-usage-viewer/adapters/*.json` (Linux;
+macOS `~/Library/Application Support/zcode-usage-viewer/adapters`, Windows
+`%APPDATA%\zcode-usage-viewer\adapters`). Override bằng `ZUV_ADAPTERS_DIR`
+(nhiều thư mục ngăn cách bằng `:`).
+
+- **Auto-detect**: mỗi adapter khai báo `detect.files` / `detect.globs`; app tự
+  quét, chọn file mtime mới nhất, và chỉ hiện nguồn khi file tồn tại.
+- App chạy `sessions` / `usage` / `messages` / `parts` (tuỳ chọn), map cột trả
+  về **canonical schema** (`server/src/canonical.rs`), cache in-memory theo
+  fingerprint DB + descriptor.
+- `map` = canonical field → tên cột nguồn; cột số thiếu mặc định `0`, text
+  thiếu `NULL`. Transcript (`messages`/`parts`) cần cột `data` chứa JSON string
+  (dùng `json_object(...)` của SQLite).
+- Mẫu đầy đủ: `server/adapters/example-sqlite.json`.
+
+```bash
+mkdir -p ~/.config/zcode-usage-viewer/adapters
+cp server/adapters/example-sqlite.json ~/.config/zcode-usage-viewer/adapters/codex.json
+# sửa id/label/detect/sql theo DB của agent mới, mở lại app
+```
+
+Giới hạn Phase A: mới hỗ trợ nguồn **SQLite**. Dedupe streaming, subagent,
+turn_id hay JSONL phức tạp vẫn nên viết adapter Rust (cách 2).
+
+### 2) Adapter Rust (builtin)
+
+`server/src/sources.rs` là registry: adapter builtin trả `SourceInfo` + dựng
+canonical schema trong bộ nhớ (`claude.rs`, `opencode.rs`). Adapter khai báo
+được nạp tự động qua `server/src/declarative.rs`.
