@@ -2755,40 +2755,89 @@ pub fn selftest() {
     }
 }
 
+fn window_options(cx: &App) -> WindowOptions {
+    let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
+    // None: để hệ điều hành tự vẽ title bar native.
+    #[cfg(target_os = "windows")]
+    let (decorations, extra) = (None, WindowOptions::default());
+    // GNOME/Wayland luôn ép client-side decoration; khai báo Client để X11
+    // cũng không vẽ thêm titlebar hệ thống (tránh 2 thanh tiêu đề), và để
+    // TitleBar của GPUI Kit tự vẽ nút minimize/maximize/close.
+    #[cfg(not(target_os = "windows"))]
+    let (decorations, extra) = (Some(WindowDecorations::Client), TitleBar::window_options());
+    WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("ZCode Usage Viewer".into()),
+            ..Default::default()
+        }),
+        // Trùng tên file .desktop để GNOME/Wayland lấy được tên + icon app
+        // (không có app_id → cửa sổ hiện "Unknown" và icon mặc định).
+        app_id: Some("zcode-usage-viewer".into()),
+        window_decorations: decorations,
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(px(1024.), px(640.))),
+        ..extra
+    }
+}
+
 pub fn run() {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
+        // Đóng hết cửa sổ KHÔNG thoát app: icon tray vẫn chạy nền, menu tray
+        // mở lại cửa sổ hoặc thoát hẳn (giống bản web + tray ngày trước).
+        .with_quit_mode(QuitMode::Explicit)
         .run(|cx| {
             gpui_kit::init(cx);
             use gpui_kit::component::theme::{Theme, ThemeMode};
             Theme::change(ThemeMode::Dark, None, cx);
-            let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
-            // None: để hệ điều hành tự vẽ title bar native.
-            #[cfg(target_os = "windows")]
-            let (decorations, extra) = (None, WindowOptions::default());
-            // GNOME/Wayland luôn ép client-side decoration; khai báo Client để X11
-            // cũng không vẽ thêm titlebar hệ thống (tránh 2 thanh tiêu đề), và để
-            // TitleBar của GPUI Kit tự vẽ nút minimize/maximize/close.
-            #[cfg(not(target_os = "windows"))]
-            let (decorations, extra) = (Some(WindowDecorations::Client), TitleBar::window_options());
-            let options = WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some("ZCode Usage Viewer".into()),
-                    ..Default::default()
-                }),
-                // Trùng tên file .desktop để GNOME/Wayland lấy được tên + icon app
-                // (không có app_id → cửa sổ hiện "Unknown" và icon mặc định).
-                app_id: Some("zcode-usage-viewer".into()),
-                window_decorations: decorations,
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(1024.), px(640.))),
-                ..extra
-            };
-            gpui_kit::open_window(options, cx, |window, cx| {
+            let options = window_options(cx);
+            let (handle, _view) = gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| AppRoot::new(window, cx))
             })
             .expect("không mở được cửa sổ");
+            start_tray(cx, handle);
         });
+}
+
+/// Chạy nền: poll lệnh tray trên foreground executor (tray chạy thread riêng).
+fn start_tray(cx: &mut App, handle: AnyWindowHandle) {
+    let rx = crate::tray::spawn();
+    let last = std::rc::Rc::new(std::cell::RefCell::new(Some(handle)));
+    cx.spawn(async move |cx| loop {
+        while let Ok(cmd) = rx.try_recv() {
+            match cmd {
+                crate::tray::Command::Show => {
+                    let existing = *last.borrow();
+                    let activated = existing
+                        .map(|h| {
+                            h.update(cx, |_, window, _| window.activate_window())
+                                .is_ok()
+                        })
+                        .unwrap_or(false);
+                    if !activated {
+                        let opened = cx.update(|app| {
+                            let options = window_options(app);
+                            gpui_kit::open_window(options, app, |window, cx| {
+                                cx.new(|cx| AppRoot::new(window, cx))
+                            })
+                        });
+                        match opened {
+                            Ok((h, _)) => *last.borrow_mut() = Some(h),
+                            Err(e) => eprintln!("[zuv] không mở lại được cửa sổ: {e}"),
+                        }
+                    }
+                }
+                crate::tray::Command::Quit => {
+                    cx.update(|cx| cx.quit());
+                    return;
+                }
+            }
+        }
+        cx.background_executor()
+            .timer(Duration::from_millis(200))
+            .await;
+    })
+    .detach();
 }
 
 #[cfg(test)]

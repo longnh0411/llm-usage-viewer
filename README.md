@@ -1,6 +1,10 @@
 # LLM Usage Viewer
 
-Ứng dụng **desktop chỉ-đọc** (Rust + GPUI/GPUI Kit) liệt kê lịch sử phiên làm việc của **ZCode** (`~/.zcode/cli/db/db.sqlite`), **Claude Code** (`~/.claude/projects/**.jsonl`) và **OpenCode** (`~/.local/share/opencode/opencode.db`) kèm thống kê token. UI đọc thẳng DB cục bộ, **không HTTP server, không web build**.
+Ứng dụng **desktop chỉ-đọc** (Rust + GPUI/GPUI Kit) liệt kê lịch sử phiên làm việc của **Claude Code** (`~/.claude/projects/**.jsonl`) và **OpenCode** (`~/.local/share/opencode/opencode.db`, cả v1 và OpenCode 2) kèm thống kê token. UI đọc thẳng DB cục bộ, **không HTTP server, không web build**. Nguồn khác (SQLite) thêm được bằng adapter JSON, và usage của máy khác đọc qua snapshot đồng bộ.
+
+> Tổng quan kiến trúc + danh mục chức năng đầy đủ: [`docs/OVERVIEW.md`](docs/OVERVIEW.md).
+
+- **Chạy nền + tray**: bấm X chỉ đóng cửa sổ, app vẫn chạy với icon tray; menu tray có **Mở cửa sổ** / **Thoát** (tắt bằng `ZUV_NO_TRAY=1`).
 
 - **Theo phiên (session)**: input (chia *đọc mới* và *cache đọc*), output, reasoning, số request, số tool call, số agent — dashboard dạng **card**, mỗi card cha gộp các task/subagent.
 - **Chi tiết phiên**: click card → panel bên phải gồm **Token realtime** (poll 1 giây, tốc độ request mới nhất, TTFT — chỉ nguồn live), **Context phiên** (transcript user → assistant → tool call), tổng token, bảng theo model, agents, tools, turns.
@@ -56,8 +60,10 @@ Settings > Apps; gỡ cài **giữ nguyên data** ở `%APPDATA%\zcode-usage-vie
 Build installer cần Inno Setup 6: `winget install JRSoftware.InnoSetup`.
 
 - Mở app từ menu ứng dụng **zcode-usage-viewer** (hoặc chạy binary ở trên).
+- **Đóng cửa sổ (nút X) không thoát app**: app chạy nền với icon trên tray. Menu
+  tray có **Mở cửa sổ** (mở lại dashboard) và **Thoát** (dừng hẳn).
+  Đặt `ZUV_NO_TRAY=1` để tắt tray (khi đó đóng cửa sổ = thoát app).
 - **Thư mục data**: `dirs::data_dir()/zcode-usage-viewer` (`~/.local/share/zcode-usage-viewer` trên Linux, `%APPDATA%\zcode-usage-viewer` trên Windows). Override bằng env `ZUV_DATA_DIR`.
-- Cần `~/.zcode/cli/db/db.sqlite` tồn tại (máy có ZCode). Nếu DB ở chỗ khác: đặt env `ZCODE_DB_DIR`.
 - Đọc DB bằng `rusqlite` (bundled SQLite) ở chế độ readonly — không cần native addon.
 - Build trên Linux cần thư viện X11/Wayland (fontconfig, freetype, xkbcommon, xcb). Nếu máy chỉ có runtime `libxkbcommon-x11.so.0`/`libxcb-xkb.so.1`, `server/build.rs` tự tạo symlink dev tạm để linker chạy được mà không cần sudo.
 
@@ -297,22 +303,21 @@ server/                  # ứng dụng desktop Rust (GPUI + GPUI Kit + rusqlite
     sync.rs              # export/đọc snapshot usage để đồng bộ nhiều máy
     claude.rs, opencode.rs, context_window.rs   # adapter nguồn ngoài
     provider_keys.rs     # CRUD API key provider (data/provider-keys.json)
+    tray.rs              # icon tray + menu (Linux KSNI / Windows), chạy nền
     quota/               # hạn mức ollama / commandcode / zcode / opencode
   adapters/              # mẫu adapter khai báo (example-sqlite.json)
   build.rs               # vá symlink dev libxkbcommon-x11 / libxcb-xkb khi thiếu
 
+docs/OVERVIEW.md         # tổng quan kiến trúc + toàn bộ chức năng (đọc trước khi sửa code)
 packaging/linux/         # .deb: usr/bin/zuv-server + desktop entry + icon
 packaging/windows/       # Inno Setup .iss -> installer .exe (per-user)
 scripts/
   build-deb.sh           # build .deb từ binary release
   build-windows-installer.ps1  # build installer .exe (Inno Setup)
   install-windows.ps1    # cài nhanh Windows: icon + shortcut + entry gỡ cài
-  capture-golden.sh      # chụp golden fixture (hợp đồng test)
-  compare-golden.sh      # so shape response với golden
-golden/                  # fixture JSON + schema SQL (P0)
 .cargo/config.toml       # build ra .output/ + giới hạn 8 job
 .output/                 # output build (gitignore)
-.env                     # cấu hình máy (gitignore) — MACHINE_LABEL, *_DB_PATH…
+.env                     # cấu hình máy (gitignore) — app đọc process env, không tự nạp .env
 ```
 
 ## Lưu ý & bẫy

@@ -3,17 +3,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-pub const DB_FILENAME: &str = "db.sqlite";
-
-fn first_existing_dir(candidates: Vec<PathBuf>) -> PathBuf {
-    for dir in &candidates {
-        if dir.is_dir() {
-            return dir.clone();
-        }
-    }
-    candidates.last().expect("candidates rỗng").clone()
-}
-
 /// Thư mục data của app: env `ZUV_DATA_DIR` > chuẩn OS (`~/.local/share/zcode-usage-viewer`
 /// / `%APPDATA%`) > `./data` khi không có gì khác. Lần chạy đầu tự copy file data cũ
 /// từ `./data` (repo) sang chỗ mới — chỉ copy, không bao giờ xoá.
@@ -61,19 +50,6 @@ fn migrate_legacy_data(target: &Path) {
         }
     }
     eprintln!("[zuv] đã copy data cũ từ {} sang {}", legacy.display(), target.display());
-}
-
-/// Thư mục chứa db.sqlite của ZCode CLI: env `ZCODE_DB_DIR` > `~/.zcode/cli/db`.
-pub fn db_dir() -> PathBuf {
-    if let Some(custom) = std::env::var_os("ZCODE_DB_DIR") {
-        return PathBuf::from(custom);
-    }
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-    first_existing_dir(vec![home.join(".zcode").join("cli").join("db")])
-}
-
-pub fn live_db_path() -> PathBuf {
-    db_dir().join(DB_FILENAME)
 }
 
 /// Nhãn máy (home/work/...) hiện trong dashboard: env `MACHINE_LABEL` > hostname.

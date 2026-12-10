@@ -16,6 +16,7 @@ mod queries;
 mod quota;
 mod sources;
 mod sync;
+mod tray;
 mod types;
 
 /// Gắn vào console của tiến trình cha (nếu chạy từ terminal) để `println!`

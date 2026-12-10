@@ -1,5 +1,5 @@
-//! Tầng truy vấn — port từ lib/queries.ts. Giữ nguyên SQL + shape JSON của bản TS
-//! (đối chiếu golden fixture trong ../golden).
+//! Tầng truy vấn — port từ lib/queries.ts, giữ nguyên SQL + shape JSON của bản TS
+//! (shape được khoá bằng struct trong `types.rs`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -659,7 +659,7 @@ pub fn get_session_detail(db: &Connection, id: &str) -> Result<SessionDetail, St
         reasoning: i64,
     }
 
-    // giữ thứ tự turn theo mảng turns (giống Set của JS) để sort ổn định cho golden
+    // giữ thứ tự turn theo mảng turns (giống Set của JS) để sort ổn định (khớp bản web cũ)
     let mut turn_fresh: HashMap<String, Budget> = HashMap::new();
     let mut turn_order: Vec<String> = Vec::new();
     for t in &turns {

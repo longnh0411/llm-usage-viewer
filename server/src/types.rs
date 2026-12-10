@@ -260,9 +260,9 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    // khóa shape JSON khớp golden fixture: camelCase + null/absent đúng chỗ
+    // khóa shape JSON: camelCase + null/absent đúng chỗ
     #[test]
-    fn shape_khop_golden() {
+    fn shape_khop_ban_web_cu() {
         let row = SessionRow {
             id: "s".into(),
             title: Some("t".into()),

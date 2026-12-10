@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SourceKind {
-    Live,
     Claude,
     Opencode,
     Declarative,

@@ -15,3 +15,11 @@ chrono-tz = "0.10"
 dirs = "6"
 regex = "1"
 hostname = "0.4"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# KSNI (StatusNotifierItem qua D-Bus): không cần GTK/libxdo, chạy được trên
+# GNOME (ayatana extension), KDE, Sway. Thiếu watcher D-Bus → ẩn tray.
+tray-icon = { version = "0.25", default-features = false, features = ["ksni"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+tray-icon = { version = "0.25", default-features = false }

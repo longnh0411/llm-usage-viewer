@@ -365,17 +365,6 @@ const USAGE_COLS: &[&str] = &[
     "duration_ms",
     "time_to_first_token_ms",
 ];
-const TOOL_COLS: &[&str] = &[
-    "id",
-    "session_id",
-    "turn_id",
-    "tool_call_id",
-    "tool_name",
-    "status",
-    "started_at",
-    "duration_ms",
-    "output_bytes",
-];
 const MESSAGE_COLS: &[&str] = &["id", "session_id", "sequence", "data"];
 const PART_COLS: &[&str] = &["id", "message_id", "session_id", "sequence", "data"];
 
