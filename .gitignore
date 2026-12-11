@@ -10,6 +10,5 @@ gui-test-screenshots/
 .playwright-mcp/
 server/target/
 .output/
-/zcode-usage-viewer_*_setup.exe
+/dist/
 *.deb
-packaging/linux/zcode-usage-viewer/usr/bin/

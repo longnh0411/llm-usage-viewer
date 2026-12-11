@@ -1,7 +1,7 @@
 //! Adapter KHAI BÁO (declarative) — Phase A.
 //!
 //! Thay vì viết thêm Rust cho từng agent mới, chỉ cần drop một file JSON vào
-//! `~/.config/zcode-usage-viewer/adapters/*.json` (override bằng
+//! `~/.config/llm-usage-view/adapters/*.json` (override bằng
 //! `ZUV_ADAPTERS_DIR`). App tự quét (auto-detect) file DB mà adapter khai báo,
 //! chạy SQL, map cột về canonical schema (xem `canonical.rs`) rồi cache
 //! in-memory như các adapter builtin.
@@ -219,7 +219,15 @@ fn adapter_dirs() -> Vec<PathBuf> {
         return std::env::split_paths(&raw).collect();
     }
     match dirs::config_dir() {
-        Some(d) => vec![d.join("zcode-usage-viewer").join("adapters")],
+        Some(d) => {
+            let mut dirs = vec![d.join("llm-usage-view").join("adapters")];
+            // Giữ tương thích với thư mục cấu hình của tên app cũ.
+            let legacy = d.join("zcode-usage-viewer").join("adapters");
+            if legacy.is_dir() {
+                dirs.push(legacy);
+            }
+            dirs
+        }
         None => Vec::new(),
     }
 }

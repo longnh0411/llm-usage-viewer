@@ -52,7 +52,7 @@ fn run(tx: Sender<Command>) -> Result<(), String> {
     let mut builder = TrayIconBuilder::new()
         .with_id(TRAY_ID)
         .with_menu(Box::new(menu))
-        .with_tooltip("ZCode Usage Viewer");
+        .with_tooltip("LLM Usage Viewer");
     if let Some(ic) = icon() {
         builder = builder.with_icon(ic);
     }

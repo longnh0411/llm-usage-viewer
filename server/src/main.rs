@@ -1,4 +1,4 @@
-//! zuv-server — ứng dụng desktop GPUI của zcode-usage-viewer.
+//! zuv-server — ứng dụng desktop GPUI của llm-usage-view.
 //! Đọc DB cục bộ trực tiếp, không còn HTTP server / web build.
 
 // Trên Windows: app là GUI-subsystem → không tạo cửa sổ console nào khi mở.

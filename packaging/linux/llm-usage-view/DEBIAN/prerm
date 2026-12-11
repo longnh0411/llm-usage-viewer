@@ -7,12 +7,12 @@ u="${SUDO_USER:-$(id -un)}"
 if [ "$u" != root ]; then
   uid=$(id -u "$u")
   runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
-    systemctl --user stop zcode-usage-viewer.service 2>/dev/null || true
+    systemctl --user stop llm-usage-view.service 2>/dev/null || true
   runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
-    systemctl --user disable zcode-usage-viewer.service 2>/dev/null || true
+    systemctl --user disable llm-usage-view.service 2>/dev/null || true
   runuser -u "$u" -- env XDG_RUNTIME_DIR=/run/user/"$uid" \
     systemctl --user daemon-reload 2>/dev/null || true
 fi
-rm -f "/home/$u/.config/systemd/user/default.target.wants/zcode-usage-viewer.service" 2>/dev/null || true
+rm -f "/home/$u/.config/systemd/user/default.target.wants/llm-usage-view.service" 2>/dev/null || true
 
 exit 0

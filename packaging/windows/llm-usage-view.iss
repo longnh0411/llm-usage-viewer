@@ -1,6 +1,6 @@
-; Inno Setup script cho ZCode Usage Viewer (Windows).
+; Inno Setup script cho LLM Usage Viewer (Windows).
 ; Build: .\scripts\build-windows-installer.ps1
-;   -> zcode-usage-viewer_<version>_x64_setup.exe
+;   -> dist\llm-usage-view_<version>_x64_setup.exe
 ;
 ; Các define có thể override từ command line (/D...):
 ;   MyAppVersion, SourceExe, SourceIcon, OutputDir
@@ -15,25 +15,25 @@
   #define SourceIcon "..\..\.output\zuv.ico"
 #endif
 #ifndef OutputDir
-  #define OutputDir "..\.."
+  #define OutputDir "..\..\dist"
 #endif
 
 [Setup]
 AppId={{A3F1C2D4-5B6E-4F70-8A91-2C3D4E5F6A7B}
-AppName=ZCode Usage Viewer
+AppName=LLM Usage Viewer
 AppVersion={#MyAppVersion}
-AppVerName=ZCode Usage Viewer {#MyAppVersion}
+AppVerName=LLM Usage Viewer {#MyAppVersion}
 AppPublisher=LongNH94
 VersionInfoVersion=0.1.0.0
-DefaultDirName={localappdata}\Programs\zcode-usage-viewer
-DefaultGroupName=ZCode Usage Viewer
+DefaultDirName={localappdata}\Programs\llm-usage-view
+DefaultGroupName=LLM Usage Viewer
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir={#OutputDir}
-OutputBaseFilename=zcode-usage-viewer_{#MyAppVersion}_x64_setup
+OutputBaseFilename=llm-usage-view_{#MyAppVersion}_x64_setup
 SetupIconFile={#SourceIcon}
 UninstallDisplayIcon={app}\zuv.ico
-UninstallDisplayName=ZCode Usage Viewer
+UninstallDisplayName=LLM Usage Viewer
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -54,9 +54,9 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "zuv-server.exe"; Flags: ign
 Source: "{#SourceIcon}"; DestDir: "{app}"; DestName: "zuv.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\ZCode Usage Viewer"; Filename: "{app}\zuv-server.exe"; WorkingDir: "{app}"; IconFilename: "{app}\zuv.ico"
-Name: "{group}\Uninstall ZCode Usage Viewer"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\ZCode Usage Viewer"; Filename: "{app}\zuv-server.exe"; WorkingDir: "{app}"; IconFilename: "{app}\zuv.ico"; Tasks: desktopicon
+Name: "{group}\LLM Usage Viewer"; Filename: "{app}\zuv-server.exe"; WorkingDir: "{app}"; IconFilename: "{app}\zuv.ico"
+Name: "{group}\Uninstall LLM Usage Viewer"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\LLM Usage Viewer"; Filename: "{app}\zuv-server.exe"; WorkingDir: "{app}"; IconFilename: "{app}\zuv.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\zuv-server.exe"; Description: "{cm:LaunchProgram,ZCode Usage Viewer}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\zuv-server.exe"; Description: "{cm:LaunchProgram,LLM Usage Viewer}"; Flags: nowait postinstall skipifsilent

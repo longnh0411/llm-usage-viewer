@@ -453,7 +453,6 @@ pub struct AppRoot {
 
     /// Piên của mọi nguồn khi đang xem tổng hợp; kèm source id để mở chi tiết.
     sessions: Vec<(String, SessionRow)>,
-    hidden_empty: i64,
     sessions_loading: bool,
     sessions_error: Option<String>,
     session_page: usize,
@@ -509,7 +508,6 @@ impl AppRoot {
             quota_loading: false,
             quota_error: None,
             sessions: Vec::new(),
-            hidden_empty: 0,
             sessions_loading: false,
             sessions_error: None,
             session_page: 0,
@@ -695,7 +693,6 @@ impl AppRoot {
             let result = cx
                 .background_spawn(async move {
                     let mut all: Vec<(String, SessionRow)> = Vec::new();
-                    let mut hidden = 0i64;
                     let mut errors: Vec<String> = Vec::new();
                     for id in ids {
                         let list = (|| -> Result<_, String> {
@@ -710,7 +707,6 @@ impl AppRoot {
                         })();
                         match list {
                             Ok(r) => {
-                                hidden += r.hidden_empty;
                                 all.extend(r.sessions.into_iter().map(|s| (id.clone(), s)));
                             }
                             Err(e) => errors.push(format!("{id}: {e}")),
@@ -718,15 +714,14 @@ impl AppRoot {
                     }
                     // Gộp nhiều nguồn → sắp lại theo lần cập nhật mới nhất.
                     all.sort_by(|a, b| b.1.updated.cmp(&a.1.updated));
-                    Ok::<_, String>((all, hidden, errors))
+                    Ok::<_, String>((all, errors))
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.sessions_loading = false;
                 match result {
-                    Ok((all, hidden, errors)) => {
+                    Ok((all, errors)) => {
                         this.sessions = all;
-                        this.hidden_empty = hidden;
                         this.sessions_error = (!errors.is_empty() && this.sessions.is_empty())
                             .then(|| errors.join(" · "));
                     }
@@ -1022,22 +1017,15 @@ impl Render for AppRoot {
                             .items_center()
                             .gap_2()
                             .child(
-                                div()
+                                img(app_avatar())
                                     .size(px(28.))
-                                    .rounded_md()
-                                    .bg(rgb(C_VIOLET))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .text_color(rgb(0xffffff))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child("Z"),
+                                    .rounded_md(),
                             )
                             .child(
                                 div()
                                     .text_sm()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child("ZCode Usage"),
+                                    .child("LLM Usage"),
                             ),
                     )
                     .child(div().flex().items_center().gap_1().children(nav)),
@@ -1498,18 +1486,6 @@ impl AppRoot {
                     chart.into_any_element()
                 }),
         );
-
-        if self.hidden_empty > 0 {
-            content = content.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(C_DIM))
-                    .child(format!(
-                        "{} phiên rỗng đang bị ẩn khỏi danh sách.",
-                        self.hidden_empty
-                    )),
-            );
-        }
 
         content
     }
@@ -2755,6 +2731,23 @@ pub fn selftest() {
     }
 }
 
+/// Avatar của app (cùng file icon đóng gói), nhúng thẳng vào binary để header
+/// luôn hiển thị đúng dù chạy từ repo hay bản cài.
+fn app_avatar() -> std::sync::Arc<Image> {
+    static AVATAR: std::sync::OnceLock<std::sync::Arc<Image>> = std::sync::OnceLock::new();
+    AVATAR
+        .get_or_init(|| {
+            std::sync::Arc::new(Image::from_bytes(
+                ImageFormat::Png,
+                include_bytes!(
+                    "../../packaging/linux/llm-usage-view/usr/share/icons/hicolor/64x64/apps/llm-usage-view.png"
+                )
+                .to_vec(),
+            ))
+        })
+        .clone()
+}
+
 fn window_options(cx: &App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
     // None: để hệ điều hành tự vẽ title bar native.
@@ -2767,12 +2760,12 @@ fn window_options(cx: &App) -> WindowOptions {
     let (decorations, extra) = (Some(WindowDecorations::Client), TitleBar::window_options());
     WindowOptions {
         titlebar: Some(TitlebarOptions {
-            title: Some("ZCode Usage Viewer".into()),
+            title: Some("LLM Usage Viewer".into()),
             ..Default::default()
         }),
         // Trùng tên file .desktop để GNOME/Wayland lấy được tên + icon app
         // (không có app_id → cửa sổ hiện "Unknown" và icon mặc định).
-        app_id: Some("zcode-usage-viewer".into()),
+        app_id: Some("llm-usage-view".into()),
         window_decorations: decorations,
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(1024.), px(640.))),

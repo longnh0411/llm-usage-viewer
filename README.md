@@ -33,7 +33,7 @@ App là **một binary Rust desktop** dùng GPUI + GPUI Kit:
 
 ```bash
 # Cài từ .deb (desktop entry + icon)
-sudo dpkg -i zcode-usage-viewer_0.1.0_amd64.deb
+sudo dpkg -i dist/llm-usage-view_0.1.0_amd64.deb
 
 # Hoặc build & chạy thẳng từ source
 cargo build --release --manifest-path server/Cargo.toml
@@ -48,7 +48,7 @@ Build ghi vào `.output/` (cấu hình ở `.cargo/config.toml`, giới hạn 8 
 cargo build --release --manifest-path server/Cargo.toml
 
 # Cách 1 — build installer .exe (tương đương gói .deb)
-.\scripts\build-windows-installer.ps1   # -> zcode-usage-viewer_0.1.0_x64_setup.exe
+.\scripts\build-windows-installer.ps1   # -> dist\llm-usage-view_0.1.0_x64_setup.exe
 # rồi chạy file setup để cài (per-user, không cần admin)
 
 # Cách 2 — cài nhanh từ source, không đóng gói
@@ -56,14 +56,14 @@ cargo build --release --manifest-path server/Cargo.toml
 ```
 
 Installer tạo icon + shortcut Desktop/Start Menu và entry gỡ cài trong
-Settings > Apps; gỡ cài **giữ nguyên data** ở `%APPDATA%\zcode-usage-viewer`.
+Settings > Apps; gỡ cài **giữ nguyên data** ở `%APPDATA%\llm-usage-view`.
 Build installer cần Inno Setup 6: `winget install JRSoftware.InnoSetup`.
 
-- Mở app từ menu ứng dụng **zcode-usage-viewer** (hoặc chạy binary ở trên).
+- Mở app từ menu ứng dụng **llm-usage-view** (hoặc chạy binary ở trên).
 - **Đóng cửa sổ (nút X) không thoát app**: app chạy nền với icon trên tray. Menu
   tray có **Mở cửa sổ** (mở lại dashboard) và **Thoát** (dừng hẳn).
   Đặt `ZUV_NO_TRAY=1` để tắt tray (khi đó đóng cửa sổ = thoát app).
-- **Thư mục data**: `dirs::data_dir()/zcode-usage-viewer` (`~/.local/share/zcode-usage-viewer` trên Linux, `%APPDATA%\zcode-usage-viewer` trên Windows). Override bằng env `ZUV_DATA_DIR`.
+- **Thư mục data**: `dirs::data_dir()/llm-usage-view` (`~/.local/share/llm-usage-view` trên Linux, `%APPDATA%\llm-usage-view` trên Windows). Override bằng env `ZUV_DATA_DIR`.
 - Đọc DB bằng `rusqlite` (bundled SQLite) ở chế độ readonly — không cần native addon.
 - Build trên Linux cần thư viện X11/Wayland (fontconfig, freetype, xkbcommon, xcb). Nếu máy chỉ có runtime `libxkbcommon-x11.so.0`/`libxcb-xkb.so.1`, `server/build.rs` tự tạo symlink dev tạm để linker chạy được mà không cần sudo.
 
@@ -71,7 +71,7 @@ Build installer cần Inno Setup 6: `winget install JRSoftware.InnoSetup`.
 
 ```bash
 cargo build --release --manifest-path server/Cargo.toml
-./scripts/build-deb.sh                          # → zcode-usage-viewer_0.1.0_amd64.deb
+./scripts/build-deb.sh                          # → dist/llm-usage-view_0.1.0_amd64.deb
 ```
 
 ## Nguồn Claude Code (Phase 2)
@@ -177,7 +177,7 @@ syncthing serve --no-browser
 Xuất snapshot lần đầu và kiểm tra:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\zcode-usage-viewer\zuv-server.exe" --export-usage "$env:USERPROFILE\Sync\zuv-usage"
+& "$env:LOCALAPPDATA\Programs\llm-usage-view\zuv-server.exe" --export-usage "$env:USERPROFILE\Sync\zuv-usage"
 Get-ChildItem "$env:USERPROFILE\Sync\zuv-usage"
 # usage-<machine>-claude.db, usage-<machine>-opencode.db
 ```
@@ -230,7 +230,7 @@ usage-windows-opencode.db  usage-linux-opencode.db
 **Windows — Task Scheduler, 15 phút/lần** (đã tạo sẵn nếu bạn dùng bản cài):
 
 ```powershell
-schtasks /Create /SC MINUTE /MO 15 /TN "zuv-export-usage" /TR "\"$env:LOCALAPPDATA\Programs\zcode-usage-viewer\zuv-server.exe\" --export-usage \"$env:USERPROFILE\Sync\zuv-usage\"" /F
+schtasks /Create /SC MINUTE /MO 15 /TN "zuv-export-usage" /TR "\"$env:LOCALAPPDATA\Programs\llm-usage-view\zuv-server.exe\" --export-usage \"$env:USERPROFILE\Sync\zuv-usage\"" /F
 schtasks /Run /TN "zuv-export-usage"   # chạy thử
 ```
 
@@ -309,14 +309,15 @@ server/                  # ứng dụng desktop Rust (GPUI + GPUI Kit + rusqlite
   build.rs               # vá symlink dev libxkbcommon-x11 / libxcb-xkb khi thiếu
 
 docs/OVERVIEW.md         # tổng quan kiến trúc + toàn bộ chức năng (đọc trước khi sửa code)
-packaging/linux/         # .deb: usr/bin/zuv-server + desktop entry + icon
+packaging/linux/         # .deb: DEBIAN/ + usr/bin/zuv-server + desktop entry + icon
 packaging/windows/       # Inno Setup .iss -> installer .exe (per-user)
 scripts/
-  build-deb.sh           # build .deb từ binary release
-  build-windows-installer.ps1  # build installer .exe (Inno Setup)
+  build-deb.sh           # build .deb từ binary release -> dist/
+  build-windows-installer.ps1  # build installer .exe (Inno Setup) -> dist/
   install-windows.ps1    # cài nhanh Windows: icon + shortcut + entry gỡ cài
 .cargo/config.toml       # build ra .output/ + giới hạn 8 job
 .output/                 # output build (gitignore)
+dist/                    # .deb/.exe build ra đây (gitignore)
 .env                     # cấu hình máy (gitignore) — app đọc process env, không tự nạp .env
 ```
 
@@ -334,9 +335,9 @@ Có 2 cách, ưu tiên cách 1:
 
 ### 1) Adapter khai báo (không cần build lại)
 
-Drop file JSON vào `~/.config/zcode-usage-viewer/adapters/*.json` (Linux;
-macOS `~/Library/Application Support/zcode-usage-viewer/adapters`, Windows
-`%APPDATA%\zcode-usage-viewer\adapters`). Override bằng `ZUV_ADAPTERS_DIR`
+Drop file JSON vào `~/.config/llm-usage-view/adapters/*.json` (Linux;
+macOS `~/Library/Application Support/llm-usage-view/adapters`, Windows
+`%APPDATA%\llm-usage-view\adapters`). Override bằng `ZUV_ADAPTERS_DIR`
 (nhiều thư mục ngăn cách bằng `:`).
 
 - **Auto-detect**: mỗi adapter khai báo `detect.files` / `detect.globs`; app tự
@@ -350,8 +351,8 @@ macOS `~/Library/Application Support/zcode-usage-viewer/adapters`, Windows
 - Mẫu đầy đủ: `server/adapters/example-sqlite.json`.
 
 ```bash
-mkdir -p ~/.config/zcode-usage-viewer/adapters
-cp server/adapters/example-sqlite.json ~/.config/zcode-usage-viewer/adapters/codex.json
+mkdir -p ~/.config/llm-usage-view/adapters
+cp server/adapters/example-sqlite.json ~/.config/llm-usage-view/adapters/codex.json
 # sửa id/label/detect/sql theo DB của agent mới, mở lại app
 ```
 

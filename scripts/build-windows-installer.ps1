@@ -4,7 +4,7 @@
 #   .\scripts\build-windows-installer.ps1 -BinPath <exe>
 #
 # Yêu cầu: Inno Setup 6 (ISCC.exe) — cài bằng `winget install JRSoftware.InnoSetup`.
-# Kết quả: .\zcode-usage-viewer_<version>_x64_setup.exe
+# Kết quả: .\dist\llm-usage-view_<version>_x64_setup.exe
 
 param(
     [string]$BinPath = ""
@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_icon.ps1')
 
 $RepoDir = Split-Path -Parent $PSScriptRoot
-$Iss = Join-Path $RepoDir 'packaging\windows\zcode-usage-viewer.iss'
+$Iss = Join-Path $RepoDir 'packaging\windows\llm-usage-view.iss'
 
 # ---- binary ----
 if (-not $BinPath) {
@@ -37,7 +37,7 @@ if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
 $Version = $Matches[1]
 
 # ---- icon ----
-$png = Join-Path $RepoDir 'packaging\linux\zcode-usage-viewer\usr\share\icons\hicolor\64x64\apps\zcode-usage-viewer.png'
+$png = Join-Path $RepoDir 'packaging\linux\llm-usage-view\usr\share\icons\hicolor\64x64\apps\llm-usage-view.png'
 if (-not (Test-Path $png)) { throw "Thieu icon nguon: $png" }
 $ico = Join-Path $RepoDir '.output\zuv.ico'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ico) | Out-Null
@@ -63,9 +63,12 @@ Write-Host "==> Inno Setup: $iscc" -ForegroundColor Cyan
 Write-Host "==> binary:     $BinPath" -ForegroundColor Cyan
 Write-Host "==> version:    $Version" -ForegroundColor Cyan
 
+$dist = Join-Path $RepoDir 'dist'
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
 $isccArgs = @(
     "/DMyAppVersion=$Version",
-    "/DOutputDir=$RepoDir",
+    "/DOutputDir=$dist",
     "/DSourceExe=$BinPath",
     "/DSourceIcon=$ico",
     $Iss
@@ -73,7 +76,7 @@ $isccArgs = @(
 & $iscc @isccArgs
 if ($LASTEXITCODE -ne 0) { throw "ISCC that bai (exit $LASTEXITCODE)" }
 
-$out = Join-Path $RepoDir "zcode-usage-viewer_${Version}_x64_setup.exe"
+$out = Join-Path $dist "llm-usage-view_${Version}_x64_setup.exe"
 if (-not (Test-Path $out)) { throw "Khong thay installer output: $out" }
 $size = [math]::Round((Get-Item $out).Length / 1MB, 1)
 Write-Host ""

@@ -1,10 +1,10 @@
-# Tổng quan kỹ thuật — zcode-usage-viewer
+# Tổng quan kỹ thuật — llm-usage-view
 
 > Tài liệu này gom toàn bộ hiểu biết về repo vào chính repo (trước đây nằm trong
 > knowledge base multi-repo). Từ 2026-12-10 repo **hoạt động độc lập**: không
 > còn phụ thuộc `../.knowledge-base/`, không có `/kb-*`, không cần đọc KB bên ngoài.
 >
-> Cập nhật lần cuối: 2026-12-10 (Rust/GPUI, tray chạy nền, dọn dead code).
+> Cập nhật lần cuối: 2026-12-11 (đổi tên app `llm-usage-view`, avatar header, bỏ ghi chú phiên rỗng).
 
 ## 1. Sản phẩm là gì
 
@@ -28,7 +28,7 @@ UI đọc thẳng DB cục bộ, mọi SQLite mở **readonly**.
 
 ```
 ┌──────────────────────────── app.rs (UI GPUI, 1 cửa sổ) ───────────────────────────┐
-│ Dashboard: quota cards · KPI · chart token theo thời gian · ẩn phiên rỗng         │
+│ Dashboard: quota cards · KPI · chart token theo thời gian                          │
 │ Sessions : search · filter nguồn · phân trang · chi tiết phiên (panel phải)        │
 │ Modal    : API keys (3 provider)                                                    │
 └───────────────▲───────────────────────────────────────────────┬────────────────────┘
@@ -55,7 +55,7 @@ không phải sửa SQL/UI.
 ## 3. Chức năng hiện có (theo UI)
 
 ### 3.1 Header / điều hướng
-- Logo + nav **Thống kê** / **Phiên**.
+- Avatar app + nav **Thống kê** / **Phiên**.
 - Bộ chọn nguồn: **Tổng hợp** (mặc định, cộng mọi nguồn) hoặc từng nguồn riêng.
 - Nút **Làm mới** (quét lại nguồn + reload), **API keys**.
 - Title bar: native trên Windows; client-side (tự vẽ nút min/max/close) trên Linux.
@@ -68,7 +68,7 @@ không phải sửa SQL/UI.
   / Tất cả (từ request đầu, cap 400 ngày). Timezone Việt Nam.
 - **Chart "Token theo thời gian"**: cột chồng input (mới + cache) / output /
   thinking; khi xem Tổng hợp thì tách màu theo nguồn; tooltip số token từng nguồn.
-- Ghi chú số **phiên rỗng đang bị ẩn** (0 request + 0 tool + 0 agent).
+- Phiên rỗng (0 request + 0 tool + 0 agent) bị ẩn khỏi danh sách, không hiện ghi chú.
 
 ### 3.3 Trang Phiên
 - Ô **tìm kiếm** theo tiêu đề/thư mục (debounce qua InputEvent::Change).
@@ -136,7 +136,7 @@ không phải sửa SQL/UI.
 
 ### 4.3 Adapter khai báo (`declarative.rs`)
 - Drop JSON vào `<data dir>/adapters/*.json` (Linux
-  `~/.config/zcode-usage-viewer/adapters`, override `ZUV_ADAPTERS_DIR`, nhiều
+  `~/.config/llm-usage-view/adapters`, override `ZUV_ADAPTERS_DIR`, nhiều
   thư mục cách nhau `:`).
 - Descriptor: `id`, `label`, `detect.files/globs`, và `sessions`/`usage`/
   `messages`/`parts` (mỗi cái gồm `sql` + `map` canonical→cột nguồn).
@@ -193,7 +193,7 @@ Quy ước chung: `n()` NULL→0 như bản TS; SQL/shape JSON giữ tương th�
 | `canonical.rs` | ~30 | DDL canonical schema. |
 | `context_window.rs` | ~105 | Limit context theo model từ catalog ZCode + env override. |
 | `provider_keys.rs` | ~86 | CRUD key trong `provider-keys.json` (chmod 600). |
-| `db.rs` | ~70 | Data dir chuẩn OS + migrate data cũ từ `./data`. |
+| `db.rs` | ~90 | Data dir chuẩn OS + migrate data cũ từ `./data` và `zcode-usage-viewer`. |
 | `tray.rs` | ~77 | Tray icon + menu (ksni/Windows), gửi lệnh Show/Quit về UI. |
 
 Tổng ~9.100 dòng Rust trong `server/src` (+ unit test 16 cái).
@@ -201,9 +201,10 @@ Tổng ~9.100 dòng Rust trong `server/src` (+ unit test 16 cái).
 ## 7. Dữ liệu & cấu hình
 
 ### Thư mục data
-`dirs::data_dir()/zcode-usage-viewer` (Linux `~/.local/share/zcode-usage-viewer`,
-Windows `%APPDATA%\zcode-usage-viewer`), override `ZUV_DATA_DIR`.
-Lần chạy đầu tự copy data cũ từ `./data` (không bao giờ xoá nguồn).
+`dirs::data_dir()/llm-usage-view` (Linux `~/.local/share/llm-usage-view`,
+Windows `%APPDATA%\llm-usage-view`), override `ZUV_DATA_DIR`.
+Lần chạy đầu tự copy data cũ từ `./data` và `~/.local/share/zcode-usage-viewer`
+(tên app cũ, không bao giờ xoá nguồn).
 
 | File | Nội dung |
 | --- | --- |
@@ -256,9 +257,9 @@ pkill -x zuv-server 2>/dev/null || true
 ./.output/release/zuv-server --selftest
 timeout 5 ./.output/release/zuv-server; echo "exit=$?"   # 124 = cửa sổ mở OK
 
-# đóng gói
-./scripts/build-deb.sh                 # .deb (không cần sudo)
-.\scripts\build-windows-installer.ps1  # installer .exe (Inno Setup 6)
+# đóng gói — artifact ra dist/ (gitignore)
+./scripts/build-deb.sh                 # dist/llm-usage-view_<ver>_amd64.deb (không cần sudo)
+.\scripts\build-windows-installer.ps1  # dist/llm-usage-view_<ver>_x64_setup.exe (Inno Setup 6)
 ```
 
 - **Linux .deb**: `usr/bin/zuv-server` + desktop entry + icon hicolor; postinst

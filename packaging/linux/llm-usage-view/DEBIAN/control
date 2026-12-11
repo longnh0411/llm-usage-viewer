@@ -1,4 +1,4 @@
-Package: zcode-usage-viewer
+Package: llm-usage-view
 Version: 0.1.0
 Section: utils
 Priority: optional

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=ZCode Usage Viewer
+Name=LLM Usage Viewer
 Comment=Theo dõi token Claude Code / OpenCode
 Exec=/usr/bin/zuv-server
-Icon=zcode-usage-viewer
+Icon=llm-usage-view
 Terminal=false
 Categories=Utility;Development;
 StartupNotify=false
-StartupWMClass=zcode-usage-viewer
+StartupWMClass=llm-usage-view

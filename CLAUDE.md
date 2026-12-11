@@ -35,16 +35,16 @@ pkill -x zuv-server 2>/dev/null || true
 ./.output/release/zuv-server
 ```
 
-Khi cài qua .deb, mở app từ menu ứng dụng (desktop entry `zcode-usage-viewer`).
+Khi cài qua .deb, mở app từ menu ứng dụng (desktop entry `llm-usage-view`).
 Trên Windows: `.\scripts\install-windows.ps1` (cài nhanh) hoặc build installer
-`.\scripts\build-windows-installer.ps1` → `zcode-usage-viewer_<ver>_x64_setup.exe`
+`.\scripts\build-windows-installer.ps1` → `dist\llm-usage-view_<ver>_x64_setup.exe`
 (cần Inno Setup 6: `winget install JRSoftware.InnoSetup`).
 
 ### Build lại gói cài đặt
 
 ```bash
-sudo ./scripts/build-deb.sh              # Linux → .deb
-.\scripts\build-windows-installer.ps1    # Windows → *_x64_setup.exe
+sudo ./scripts/build-deb.sh              # Linux → dist/*.deb
+.\scripts\build-windows-installer.ps1    # Windows → dist/*_x64_setup.exe
 ```
 
 Không tự bật server HTTP hay `bun run dev` — app giờ là cửa sổ desktop native.

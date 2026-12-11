@@ -1,4 +1,4 @@
-# Cài ZCode Usage Viewer trên Windows: copy binary, tạo icon, shortcut
+# Cài LLM Usage Viewer trên Windows: copy binary, tạo icon, shortcut
 # Desktop/Start Menu và entry "Apps & features" để gỡ.
 #
 #   .\scripts\install-windows.ps1                 # cài
@@ -8,7 +8,7 @@
 
 param(
     [string]$BinPath = "",
-    [string]$InstallDir = "$env:LOCALAPPDATA\Programs\zcode-usage-viewer",
+    [string]$InstallDir = "$env:LOCALAPPDATA\Programs\llm-usage-view",
     [switch]$NoDesktopShortcut,
     [switch]$NoStartMenuShortcut
 )
@@ -18,7 +18,7 @@ Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot '_icon.ps1')
 
 $RepoDir = Split-Path -Parent $PSScriptRoot
-$AppName = "ZCode Usage Viewer"
+$AppName = "LLM Usage Viewer"
 
 function Resolve-BinPath {
     param([string]$Path)
@@ -52,16 +52,16 @@ function New-Shortcut {
 function Write-Uninstaller {
     param([string]$Path)
     $content = @'
-# Gỡ ZCode Usage Viewer (do installer sinh ra).
+# Gỡ LLM Usage Viewer (do installer sinh ra).
 param([switch]$RemoveData)
 $ErrorActionPreference = 'SilentlyContinue'
 $dir = Split-Path -Parent $PSCommandPath
 Get-Process zuv-server | Stop-Process -Force
-Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ZCode Usage Viewer.lnk') -Force
-Remove-Item (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\ZCode Usage Viewer.lnk') -Force
-Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\zcode-usage-viewer' -Recurse -Force
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LLM Usage Viewer.lnk') -Force
+Remove-Item (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\LLM Usage Viewer.lnk') -Force
+Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\llm-usage-view' -Recurse -Force
 if ($RemoveData) {
-    Remove-Item (Join-Path $env:APPDATA 'zcode-usage-viewer') -Recurse -Force
+    Remove-Item (Join-Path $env:APPDATA 'llm-usage-view') -Recurse -Force
 }
 # Xoá thư mục cài sau khi script thoát (script đang bị khoá bởi chính nó).
 Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c', "timeout /t 2 >nul & rmdir /s /q `"$dir`""
@@ -88,7 +88,7 @@ Copy-Item $bin $exe -Force
 
 # ---- 3. icon ----
 $ico = Join-Path $InstallDir 'zuv.ico'
-$png = Join-Path $RepoDir 'packaging\linux\zcode-usage-viewer\usr\share\icons\hicolor\64x64\apps\zcode-usage-viewer.png'
+$png = Join-Path $RepoDir 'packaging\linux\llm-usage-view\usr\share\icons\hicolor\64x64\apps\llm-usage-view.png'
 if (Test-Path $png) {
     New-IcoFromPng -PngPath $png -OutPath $ico
 } else {
@@ -118,7 +118,7 @@ if (-not $NoStartMenuShortcut) {
 # ---- 5. uninstaller + entry trong Apps & features ----
 $uninstaller = Join-Path $InstallDir 'uninstall-windows.ps1'
 Write-Uninstaller -Path $uninstaller
-$regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\zcode-usage-viewer'
+$regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\llm-usage-view'
 New-Item -Path $regKey -Force | Out-Null
 Set-ItemProperty -Path $regKey -Name DisplayName -Value $AppName
 Set-ItemProperty -Path $regKey -Name DisplayVersion -Value '0.1.0'

@@ -3,16 +3,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// Thư mục data của app: env `ZUV_DATA_DIR` > chuẩn OS (`~/.local/share/zcode-usage-viewer`
+/// Thư mục data của app: env `ZUV_DATA_DIR` > chuẩn OS (`~/.local/share/llm-usage-view`
 /// / `%APPDATA%`) > `./data` khi không có gì khác. Lần chạy đầu tự copy file data cũ
-/// từ `./data` (repo) sang chỗ mới — chỉ copy, không bao giờ xoá.
+/// từ `./data` (repo) hoặc thư mục `zcode-usage-viewer` cũ sang chỗ mới — chỉ copy,
+/// không bao giờ xoá.
 pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let dir = if let Some(custom) = std::env::var_os("ZUV_DATA_DIR") {
             PathBuf::from(custom)
         } else if let Some(base) = dirs::data_dir() {
-            base.join("zcode-usage-viewer")
+            base.join("llm-usage-view")
         } else {
             PathBuf::from("data")
         };
@@ -26,7 +27,18 @@ pub fn data_dir() -> PathBuf {
 }
 
 fn migrate_legacy_data(target: &Path) {
-    let legacy = Path::new("data");
+    // Thứ tự ưu tiên: ./data trong repo (dev) rồi tới thư mục data của tên app
+    // cũ `zcode-usage-viewer` sau khi đổi tên thành `llm-usage-view`.
+    let mut legacy_dirs = vec![PathBuf::from("data")];
+    if let Some(base) = dirs::data_dir() {
+        legacy_dirs.push(base.join("zcode-usage-viewer"));
+    }
+    for legacy in &legacy_dirs {
+        copy_legacy_files(legacy, target);
+    }
+}
+
+fn copy_legacy_files(legacy: &Path, target: &Path) {
     if !legacy.join("provider-keys.json").exists() {
         return;
     }
